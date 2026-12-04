@@ -1,0 +1,9 @@
+{
+  "baseUrl": "https://gdexpress.example.invalid/api/Core.svc/core",
+  "companies": [
+    {
+      "rut": "12345678-5",
+      "name": "Empresa de ejemplo"
+    }
+  ]
+}

@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>DTE recibidos · GDExpress</title>
+  <style>
+    :root {
+      font: 100%/1.5 "Segoe UI", system-ui, sans-serif;
+      color: #172c2b;
+      background: #edf2ef;
+      --muted: #526661;
+      --line: #dbe5df;
+      --green: #174d40;
+      --green-dark: #103a31;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 20rem; }
+    .shell { max-width: 80rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
+    .masthead { background: #132d29; color: #f3faf3; }
+    .masthead .shell { min-height: 4.5rem; display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
+    .company { display: flex; align-items: center; gap: .75rem; font-weight: 650; }
+    .company::before { content: ""; width: .65rem; height: 1.65rem; border-radius: .15rem; background: #c1e98f; }
+    main { padding-block: clamp(1.75rem, 5vw, 3.75rem); }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(2rem, 5vw, 3.35rem); line-height: 1.05; letter-spacing: -.055em; font-weight: 720; }
+    h2 { font-size: 1.3rem; letter-spacing: -.02em; }
+    .intro p { margin-top: .65rem; color: var(--muted); }
+    .panel { background: #fff; border: 1px solid var(--line); border-radius: .85rem; box-shadow: 0 .18rem .45rem #15392d08; }
+    .filters { margin-block: 1.6rem 1.25rem; padding: 1.2rem 1.35rem; }
+    form { display: flex; align-items: end; gap: 1rem; flex-wrap: wrap; }
+    .field { display: grid; gap: .35rem; min-width: 10rem; }
+    label { font-size: .875rem; font-weight: 650; }
+    input, select, button { font: inherit; }
+    input[type="date"], select {
+      color: inherit; background: #fff; border: 1px solid #a9bdb4; border-radius: .4rem;
+      padding: .55rem .7rem; min-height: 2.8rem; width: 100%;
+    }
+    .recipient { min-width: 17rem; }
+    select {
+      appearance: none;
+      padding-right: 2rem;
+      background-image: linear-gradient(45deg, transparent 50%, var(--green) 50%),
+        linear-gradient(135deg, var(--green) 50%, transparent 50%);
+      background-position: right 1.05rem center, right .75rem center;
+      background-repeat: no-repeat;
+      background-size: .3rem .3rem;
+      text-overflow: ellipsis;
+    }
+    button { cursor: pointer; font-weight: 650; border-radius: .4rem; }
+    button:disabled { opacity: .66; cursor: wait; }
+    button:focus-visible, input:focus-visible, select:focus-visible, .table-scroll:focus-visible { outline: 3px solid #36806b; outline-offset: 3px; }
+    .search { background: var(--green); color: #fff; border: 1px solid transparent; padding: .55rem 1.2rem; min-height: 2.8rem; }
+    .search:hover:not(:disabled) { background: var(--green-dark); }
+    .summary { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; flex-wrap: wrap; padding: 1rem 1.35rem; }
+    #count { color: var(--muted); font-size: .875rem; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { background: #e6eee8; color: #39554c; font-size: .875rem; font-weight: 700; }
+    td, th { padding: .71rem 1rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    td:first-child, th:first-child { padding-left: 1.35rem; }
+    td:last-child, th:last-child { padding-right: 1.35rem; text-align: right; }
+    tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #f5f8f5; }
+    .number { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    td.number:nth-child(2) { font-weight: 700; }
+    .kind { white-space: nowrap; color: #284e43; }
+    .issuer-rut { display: block; color: var(--muted); font-size: .8125rem; line-height: 1.4; }
+    .pdf { color: var(--green); background: #f4f8f5; border: 1px solid #b8ccc0; padding: .43rem .72rem; white-space: nowrap; font-size: .875rem; }
+    .pdf:hover:not(:disabled) { background: #e5f1e8; border-color: #7da894; }
+    .amount { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .row-actions { display: flex; align-items: center; justify-content: flex-end; gap: .45rem; white-space: nowrap; }
+    .detail-toggle {
+      background: #fff; color: var(--green); border: 1px solid #b8ccc0; padding: .43rem .72rem; font-size: .875rem;
+    }
+    .detail-toggle:hover, .detail-toggle[aria-expanded="true"] { background: #e5f1e8; border-color: #7da894; }
+    .detail-row > td:last-child { text-align: left; padding: .95rem 1.35rem 1.2rem; background: #f4f8f5; }
+    .detail-panel { border-left: 3px solid #78a491; padding: .15rem .9rem .25rem 1rem; }
+    .detail-panel h3 { font-size: 1rem; margin: 0 0 .55rem; }
+    .detail-panel .issuer-rut { margin-top: .15rem; }
+    .detail-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 19rem); align-items: start; gap: 1rem; }
+    .items-scroll { overflow-x: auto; }
+    .items { background: #fff; font-size: .875rem; }
+    .items th, .items td { padding: .55rem .7rem; }
+    .items th:last-child, .items td:last-child { padding-right: .7rem; }
+    .totals { margin: 0; border: 1px solid var(--line); border-radius: .45rem; padding: .55rem .8rem; background: #fff; }
+    .totals div { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; padding: .2rem 0; font-size: .875rem; }
+    .totals dd { font-weight: 650; white-space: nowrap; margin: 0; font-variant-numeric: tabular-nums; }
+    .totals .grand { margin-top: .3rem; border-top: 1px solid var(--line); padding-top: .5rem; }
+    .detail-note { color: var(--muted); font-size: .875rem; margin-bottom: .55rem; }
+    .detail-error { color: #882d23; font-size: .875rem; }
+    @media (max-width: 47rem) { .detail-content { grid-template-columns: minmax(0, 1fr); } }
+    #message, #downloadStatus { color: var(--muted); padding: .95rem 1.35rem; font-size: .9375rem; }
+    #downloadStatus { border-top: 1px solid var(--line); }
+    #message.error, #downloadStatus.error { background: #fff1ed; color: #882d23; }
+    .results { overflow: hidden; }
+    [hidden] { display: none !important; }
+    @media (max-width: 38rem) {
+      form { gap: .75rem; }
+      .field { flex: 1 1 8.5rem; min-width: 0; }
+      .recipient, .search { flex: 1 0 100%; }
+      .table-scroll { padding-bottom: .15rem; }
+      td, th { padding-inline: .75rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell">
+      <span class="company">GDExpress</span>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <h1>DTE recibidos</h1>
+      <p>Búsqueda por fecha de recepción</p>
+    </div>
+    <section class="panel filters" aria-label="Filtros de búsqueda">
+      <form id="filters">
+        <div class="field recipient">
+          <label for="recipient">Empresa / RUT</label>
+          <select id="recipient" name="rut" required><!-- RUT disponibles --></select>
+        </div>
+        <div class="field">
+          <label for="from">Desde</label>
+          <input id="from" name="desde" type="date" required>
+        </div>
+        <div class="field">
+          <label for="to">Hasta</label>
+          <input id="to" name="hasta" type="date" required>
+        </div>
+        <button id="search" class="search" type="submit">Buscar folios</button>
+      </form>
+    </section>
+    <section class="panel results" aria-labelledby="resultTitle">
+      <div class="summary">
+        <h2 id="resultTitle">Documentos</h2>
+        <span id="count" aria-live="polite"></span>
+      </div>
+      <p id="message" role="status">Selecciona un período y busca los folios recibidos.</p>
+      <div id="grid" class="table-scroll" role="region" aria-label="Grilla de documentos recibidos" tabindex="0" hidden>
+        <table aria-labelledby="resultTitle">
+          <thead><tr>
+            <th scope="col">Recepción</th><th scope="col">Folio</th><th scope="col">Tipo de DTE</th>
+            <th scope="col">Proveedor</th><th scope="col" class="amount">Total</th>
+            <th scope="col" class="amount" title="Los impuestos adicionales y las retenciones figuran en el detalle cuando constan en el XML.">IVA</th>
+            <th scope="col">Documento</th>
+          </tr></thead>
+          <tbody id="documents"></tbody>
+        </table>
+      </div>
+      <p id="downloadStatus" role="status" hidden></p>
+    </section>
+  </main>
+  <script>
+    const form = document.getElementById('filters');
+    const search = document.getElementById('search');
+    const recipient = document.getElementById('recipient');
+    const from = document.getElementById('from');
+    const to = document.getElementById('to');
+    const message = document.getElementById('message');
+    const count = document.getElementById('count');
+    const grid = document.getElementById('grid');
+    const body = document.getElementById('documents');
+    const downloadStatus = document.getElementById('downloadStatus');
+    const decimal = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 6 });
+    const types = {
+      33: 'Factura afecta', 34: 'Factura exenta', 43: 'Liquidación factura',
+      46: 'Factura de compra', 52: 'Guía de despacho', 56: 'Nota de débito',
+      61: 'Nota de crédito', 110: 'Factura de exportación',
+      111: 'Nota de débito de exportación', 112: 'Nota de crédito de exportación'
+    };
+
+    function dateInputValue(date) {
+      return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+        .map(value => String(value).padStart(2, '0')).join('-');
+    }
+
+    const today = new Date();
+    from.value = dateInputValue(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+    to.value = dateInputValue(new Date(today.getFullYear(), today.getMonth(), 0));
+
+    function showStatus(element, text, error = false) {
+      element.textContent = text;
+      element.classList.toggle('error', error);
+      element.hidden = !text;
+    }
+
+    function cell(row, value, className = '') {
+      const element = row.insertCell();
+      element.className = className;
+      element.textContent = value;
+      return element;
+    }
+
+    function money(value, currency) {
+      if (value == null) return '—';
+      const formatted = decimal.format(value);
+      if (['CLP', 'PESO CL', 'PESO CHILENO'].includes(currency)) return `$${formatted}`;
+      return currency ? `${formatted} ${currency}` : formatted;
+    }
+
+    function documentCurrency(item) {
+      if (item.moneda) return item.moneda;
+      return ['110', '111', '112'].includes(item.tipo) ? '' : 'CLP';
+    }
+
+    function detailNode(tag, text, className = '') {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      node.className = className;
+      return node;
+    }
+
+    function renderDetail(panel, data, item, taxCell) {
+      const currency = data.moneda || documentCurrency(item);
+      const content = detailNode('div', '', 'detail-content');
+      const lines = detailNode('div', '');
+      const issueDate = /^\d{4}-\d{2}-\d{2}$/.test(data.emision)
+        ? data.emision.split('-').reverse().join('/') : '';
+      if (issueDate) lines.append(detailNode('p', `Fecha de emisión ${issueDate}`, 'detail-note'));
+      if (data.items.length) {
+        const scroll = detailNode('div', '', 'items-scroll');
+        const table = detailNode('table', '', 'items');
+        table.setAttribute('aria-label', `Ítems del folio ${item.folio}`);
+        const header = table.createTHead().insertRow();
+        for (const [index, label] of ['Descripción', 'Cantidad', 'Precio unitario', 'Subtotal'].entries()) {
+          const th = detailNode('th', label, index ? 'amount' : '');
+          th.scope = 'col';
+          header.append(th);
+        }
+        const rows = table.createTBody();
+        for (const line of data.items) {
+          const row = rows.insertRow();
+          const description = cell(row, line.nombre || `Ítem ${line.linea}`);
+          if (line.descripcion && line.descripcion !== line.nombre) {
+            description.append(detailNode('span', line.descripcion, 'issuer-rut'));
+          }
+          if (line.descuento) description.append(detailNode('span', `Descuento ${money(line.descuento, currency)}`, 'issuer-rut'));
+          if (line.recargo) description.append(detailNode('span', `Recargo ${money(line.recargo, currency)}`, 'issuer-rut'));
+          const quantity = line.cantidad == null ? '—' : [decimal.format(line.cantidad), line.unidad].filter(Boolean).join(' ');
+          cell(row, quantity, 'amount');
+          cell(row, money(line.precio, currency), 'amount');
+          cell(row, money(line.subtotal, currency), 'amount');
+        }
+        scroll.append(table);
+        lines.append(scroll);
+      } else {
+        lines.append(detailNode('p', 'El XML de este documento no trae líneas de detalle.', 'detail-note'));
+      }
+
+      const totals = detailNode('dl', '', 'totals');
+      function addAmount(label, formatted, className = '') {
+        const row = detailNode('div', '', className);
+        row.append(detailNode('dt', label), detailNode('dd', formatted));
+        totals.append(row);
+      }
+      for (const adjustment of data.ajustes) {
+        const label = adjustment.descripcion || (adjustment.tipo === 'D' ? 'Descuento global' : 'Recargo global');
+        const value = adjustment.unidad === '%' && adjustment.valor != null
+          ? `${decimal.format(adjustment.valor)}%` : money(adjustment.valor, currency);
+        addAmount(label, value);
+      }
+      const iva = data.iva ?? item.iva;
+      if (data.neto != null) addAmount('Neto', money(data.neto, currency));
+      if (data.exento != null) addAmount('Exento', money(data.exento, currency));
+      if (iva != null) {
+        addAmount(data.tasaIva == null ? 'IVA' : `IVA (${decimal.format(data.tasaIva)}%)`, money(iva, currency));
+        taxCell.textContent = money(iva, currency);
+      }
+      for (const tax of data.impuestos) {
+        const rate = tax.tasa == null ? '' : ` (${decimal.format(tax.tasa)}%)`;
+        addAmount(`Impuesto o retención ${tax.codigo || 'sin código'}${rate}`, money(tax.importe, currency));
+      }
+      if (data.ivaNoRetenido != null) addAmount('IVA no retenido', money(data.ivaNoRetenido, currency));
+      addAmount('Total', money(data.total ?? item.total, currency), 'grand');
+      content.append(lines, totals);
+      panel.replaceChildren(detailNode('h3', `Detalle del folio ${item.folio}`), content);
+    }
+
+    async function request(path) {
+      const response = await fetch(path, { cache: 'no-store' });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error || 'El servidor local no pudo completar la solicitud.');
+      }
+      return response;
+    }
+
+    async function download(document, button) {
+      button.disabled = true;
+      button.textContent = 'Descargando…';
+      showStatus(downloadStatus, '');
+      try {
+        const response = await request(document.pdf);
+        const file = await response.blob();
+        if (file.type !== 'application/pdf') throw new Error('La respuesta no contiene un PDF.');
+        const href = URL.createObjectURL(file);
+        const link = window.document.createElement('a');
+        link.href = href;
+        link.download = `DTE_${document.rutEmisor}_${document.tipo}_${document.folio}.pdf`;
+        window.document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 30000);
+      } catch (error) {
+        if (button.isConnected) showStatus(downloadStatus, `Folio ${document.folio}: ${error.message}`, true);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Descargar PDF';
+      }
+    }
+
+    function renderDocuments(documents) {
+      const fragment = document.createDocumentFragment();
+      for (const [index, item] of documents.entries()) {
+        const row = document.createElement('tr');
+        cell(row, item.recepcion.split('-').reverse().join('/'), 'number');
+        cell(row, item.folio, 'number');
+        cell(row, types[item.tipo] ? `${types[item.tipo]} (${item.tipo})` : `DTE ${item.tipo}`, 'kind');
+        const issuer = cell(row, item.proveedor || 'Proveedor sin nombre');
+        const rut = document.createElement('span');
+        rut.className = 'issuer-rut';
+        rut.textContent = item.rutEmisor;
+        issuer.append(rut);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'pdf';
+        button.textContent = 'Descargar PDF';
+        button.setAttribute('aria-label', `Descargar PDF del folio ${item.folio} de ${item.proveedor || item.rutEmisor}`);
+        button.addEventListener('click', () => download(item, button));
+        const currency = documentCurrency(item);
+        cell(row, money(item.total, currency), 'amount');
+        const taxCell = cell(row, money(item.iva, currency), 'amount');
+
+        const detailRow = detailNode('tr', '', 'detail-row');
+        detailRow.hidden = true;
+        detailRow.id = `detail-${index}`;
+        const detailCell = detailRow.insertCell();
+        detailCell.colSpan = row.cells.length + 1;
+        const panel = detailNode('div', '', 'detail-panel');
+        detailCell.append(panel);
+
+        const toggle = detailNode('button', 'Ver detalle', 'detail-toggle');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-controls', detailRow.id);
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-label', `Ver detalle del folio ${item.folio}`);
+        let loaded = false;
+        let loading = false;
+        toggle.addEventListener('click', async () => {
+          const open = detailRow.hidden;
+          detailRow.hidden = !open;
+          toggle.textContent = open ? 'Ocultar detalle' : 'Ver detalle';
+          toggle.setAttribute('aria-label', `${toggle.textContent} del folio ${item.folio}`);
+          toggle.setAttribute('aria-expanded', String(open));
+          if (!open || loaded || loading) return;
+          loading = true;
+          const status = detailNode('p', 'Recuperando el detalle desde GDExpress…', 'detail-note');
+          status.setAttribute('role', 'status');
+          panel.replaceChildren(status);
+          try {
+            const response = await request(item.detalle);
+            renderDetail(panel, await response.json(), item, taxCell);
+            loaded = true;
+          } catch (error) {
+            status.textContent = `${error.message} Cierra y vuelve a abrir el detalle para reintentar.`;
+            status.className = 'detail-error';
+          } finally {
+            loading = false;
+          }
+        });
+        const actions = detailNode('div', '', 'row-actions');
+        actions.append(toggle, button);
+        row.insertCell().append(actions);
+        fragment.append(row, detailRow);
+      }
+      body.replaceChildren(fragment);
+      grid.hidden = documents.length === 0;
+    }
+
+    function clearResults(text) {
+      body.replaceChildren();
+      grid.hidden = true;
+      count.textContent = '';
+      showStatus(message, text);
+      showStatus(downloadStatus, '');
+    }
+
+    form.addEventListener('change', () => clearResults('Pulsa Buscar folios para consultar este período.'));
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (from.value > to.value) {
+        showStatus(message, 'La fecha inicial debe ser anterior o igual a la fecha final.', true);
+        from.focus();
+        return;
+      }
+      const query = new URLSearchParams(new FormData(form));
+      const controls = [recipient, from, to, search];
+      controls.forEach(control => { control.disabled = true; });
+      search.textContent = 'Buscando…';
+      clearResults('Consultando GDExpress…');
+      try {
+        const response = await request(`/api/folios?${query}`);
+        const data = await response.json();
+        renderDocuments(data.documentos);
+        count.textContent = `${data.total.toLocaleString('es-CL')} ${data.total === 1 ? 'documento' : 'documentos'}`;
+        showStatus(message, data.total ? '' : 'No hay documentos recibidos en el período seleccionado.');
+      } catch (error) {
+        showStatus(message, error.message, true);
+      } finally {
+        controls.forEach(control => { control.disabled = false; });
+        search.textContent = 'Buscar folios';
+      }
+    });
+
+    if (location.protocol === 'file:') {
+      search.disabled = true;
+      showStatus(message, 'Para conectar con GDExpress, abre “Abrir buscador GDExpress.cmd” desde la carpeta del proyecto.', true);
+    }
+  </script>
+</body>
+</html>

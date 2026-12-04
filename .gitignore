@@ -1,0 +1,8 @@
+config.local.json
+.env
+.env.*
+*.zip
+*.pdf
+*.pfx
+*.p12
+Integración GDExpress.txt
