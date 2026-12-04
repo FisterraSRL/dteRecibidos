@@ -23,3 +23,19 @@ Usa HTTPS si tu instalación lo ofrece.
 La conexión consulta `PaginatedSearch`, `RecoverXML_V2` y `RecoverPDF_V2`.
 El SDK del proveedor es opcional para consultar la documentación de referencia.
 [Asistente de integración de GDExpress](https://portal.gdexpress.cl/Integracion/AsistenteAPI/api-client)
+
+## Producción en Vercel
+
+Conecta el repositorio a un proyecto de Vercel y configura estas variables
+para el entorno **Production**.
+
+| Variable | Contenido |
+| --- | --- |
+| `GDEXPRESS_BASE_URL` | URL base de la API del equipo GDExpress. |
+| `GDEXPRESS_AUTH_KEY` | Clave de GDExpress. Guarda la variable como secreta. |
+| `GDEXPRESS_COMPANIES` | Arreglo JSON con los objetos `rut` y `name` del ejemplo local. |
+| `APP_ACCESS_CODE` | Contraseña exclusiva del sitio, de al menos 24 caracteres. Guarda la variable como secreta. |
+
+Las variables se leen en las funciones de Vercel. Despliega una nueva versión
+después de modificarlas. La contraseña del sitio se usa para iniciar sesión en
+el navegador, y la AuthKey se reserva para la comunicación con GDExpress.

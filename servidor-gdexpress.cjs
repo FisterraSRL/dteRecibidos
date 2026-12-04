@@ -3,6 +3,7 @@ const { readFile } = require('node:fs/promises');
 const { createServer } = require('node:http');
 const { join } = require('node:path');
 const readline = require('node:readline');
+const { parseConfig, renderPortal } = require('./lib/config.cjs');
 
 const port = Number(process.argv[2] || '8765');
 const host = `127.0.0.1:${port}`;
@@ -59,43 +60,14 @@ async function readConfig() {
     throw new Error(message);
   }
 
-  let baseUrl;
-  try { baseUrl = new URL(config.baseUrl); }
-  catch { throw new Error('Indica una URL válida de GDExpress en config.local.json.'); }
-  if (!['https:', 'http:'].includes(baseUrl.protocol) || baseUrl.username || baseUrl.password ||
-      baseUrl.search || baseUrl.hash || baseUrl.hostname.endsWith('.invalid')) {
-    throw new Error('Indica la URL base real de GDExpress, sin parámetros ni credenciales.');
-  }
-
-  const companies = new Map();
-  if (Array.isArray(config.companies)) {
-    for (const company of config.companies) {
-      const rut = typeof company?.rut === 'string' ? company.rut.trim().toUpperCase() : '';
-      const name = typeof company?.name === 'string' ? company.name.trim() : '';
-      if (!/^\d{1,8}-[0-9K]$/.test(rut) || !name || companies.has(rut)) {
-        throw new Error('Configura nombres y RUT únicos, con guion y sin puntos, en config.local.json.');
-      }
-      companies.set(rut, name);
-    }
-  }
-  if (!companies.size) throw new Error('Configura al menos una empresa en config.local.json.');
-  return { baseUrl: baseUrl.href.replace(/\/+$/, ''), companies };
-}
-
-function escapeHtml(text) {
-  return text.replace(/[&<>]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char]);
+  return parseConfig(config);
 }
 
 async function start(clave) {
   const { baseUrl, companies } = await readConfig();
   const defaultRut = companies.keys().next().value;
   const template = await readFile(join(__dirname, 'index.html'), 'utf8');
-  const options = Array.from(companies, ([rut, name]) => {
-    const [number, digit] = rut.split('-');
-    const formatted = `${Number(number).toLocaleString('es-CL')}-${digit}`;
-    return `<option value="${rut}">${escapeHtml(name)} · ${formatted}</option>`;
-  });
-  const html = template.replace('<!-- RUT disponibles -->', options.join('\n'));
+  const html = renderPortal(template, companies);
   const server = createServer(async (req, res) => {
     if (req.headers.host !== host || req.headers['sec-fetch-site'] === 'cross-site') {
       return sendJson(res, 403, { error: 'Abre el buscador desde su dirección local.' });
