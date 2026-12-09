@@ -5,48 +5,49 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Configuración · DTE recibidos</title>
   <style>
-    :root { font: 100%/1.5 "Segoe UI",system-ui,sans-serif; color:#182847; background:#f3f6fb; --primary:#2254c7; --line:#dce4f0; --line-strong:#afbed4; --muted:#53657e; --tint:#edf3ff }
+    :root { font: 100%/1.45 "Segoe UI",system-ui,sans-serif; color:#202c3b; background:#fff; --primary:#006a9e; --line:#dce1e6; --line-strong:#aab6c2; --muted:#526172; --tint:#eaf4fb }
     * { box-sizing:border-box }
     body { margin:0 }
-    .shell { max-width:80rem; margin:auto; padding-inline:clamp(1rem,4vw,3rem) }
-    header { background:#192a50; color:#fff; border-bottom:3px solid #468eff }
-    header .shell { min-height:3.5rem; display:flex; align-items:center; justify-content:space-between; gap:1rem }
-    .brand { display:flex; gap:.7rem; align-items:center; font-weight:650 }
-    .brand::before { content:""; width:1.1rem; height:1.1rem; border:2px solid #8fc6ff; border-radius:.2rem; box-shadow:inset 0 0 0 2px #192a50; background:#8fc6ff }
-    main { padding-block:clamp(1rem,3vw,2rem) 3rem }
-    .tabs { display:flex; gap:.35rem; margin-bottom:1.35rem; border-bottom:1px solid var(--line) }
-    .tabs a { color:var(--muted); text-decoration:none; padding:.5rem .8rem; border-bottom:2px solid transparent }
+    .shell { padding-inline:clamp(.65rem,1.2vw,1.5rem) }
+    header { background:#fff; border-bottom:2px solid #be5149 }
+    header .shell { min-height:3.05rem; display:flex; align-items:center; justify-content:space-between; gap:1rem }
+    .brand { display:flex; gap:.55rem; align-items:center; font-weight:650 }
+    .brand::before { content:""; width:.75rem; height:1rem; border:1.5px solid var(--primary); border-radius:.15rem; background:repeating-linear-gradient(to bottom,var(--primary) 0 1px,transparent 1px 3px) center / .36rem .43rem no-repeat }
+    main { padding-bottom:2rem }
+    .tabs { display:flex; gap:.65rem; border-bottom:1px solid var(--line) }
+    .tabs a { color:var(--muted); text-decoration:none; padding:.52rem .45rem; border-bottom:2px solid transparent; font-size:.875rem }
     .tabs a:hover { color:var(--primary); background:var(--tint) }
     .tabs a[aria-current] { color:var(--primary); font-weight:700; border-bottom-color:var(--primary) }
     h1,h2,h3,p { margin:0 }
-    h1 { font-size:clamp(1.75rem,4vw,2.35rem); line-height:1.12; letter-spacing:-.035em }
-    h2 { font-size:1.15rem }
-    h3 { font-size:1rem }
-    .intro { color:var(--muted); margin:.35rem 0 1.25rem }
-    .layout { display:grid; grid-template-columns:minmax(14rem,.8fr) minmax(0,1.6fr); gap:1rem; align-items:start }
-    .panel { min-width:0; padding:1.1rem; border:1px solid var(--line); border-radius:.55rem; background:white; box-shadow:0 2px 8px #192a5009 }
+    h1 { font-size:1.25rem; line-height:1.3; font-weight:650; padding-block:1rem .85rem }
+    h2 { font-size:.9375rem }
+    h3 { font-size:.875rem }
+    .intro { color:var(--muted); margin:.65rem 0; font-size:.875rem }
+    .layout { display:grid; grid-template-columns:minmax(15rem,22rem) minmax(0,47rem); gap:.85rem; align-items:start }
+    .panel { min-width:0; padding:.75rem; border:1px solid var(--line); border-top:2px solid #55a8cc; background:#fff }
     .panel-head,.actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.7rem }
     .fields { display:grid; grid-template-columns:1fr 1fr; gap:.9rem }
     .wide { grid-column:1/-1 }
     .group { border-top:1px solid var(--line); padding-top:.9rem; margin-top:1rem }
     .group h3 { margin-bottom:.65rem }
     .field { min-width:0; display:grid; align-content:start; gap:.3rem }
-    label { font-size:.875rem; font-weight:650 }
-    input,select,button { font:inherit; border-radius:.35rem }
-    input,select { background:white; color:inherit; padding:.48rem .65rem; border:1px solid var(--line-strong); width:100%; min-width:0 }
+    .credential { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.35rem }
+    .credential input::placeholder { color:var(--muted); opacity:1 }
+    .credential-value { display:block; padding:.35rem .5rem; border-left:2px solid #55a8cc; background:var(--tint); font: .8125rem/1.45 Consolas, monospace; overflow-wrap:anywhere; white-space:pre-wrap }
+    label { color:var(--muted); font-size:.8125rem; font-weight:600 }
+    input,select,button { font:inherit; font-size:.875rem; border-radius:.25rem }
+    input,select { background:#f6f7f8; color:inherit; padding:.35rem .55rem; border:1px solid var(--line-strong); width:100%; min-width:0 }
     select { appearance:none; padding-right:1.8rem; background-image:linear-gradient(45deg,transparent 50%,var(--primary) 50%),linear-gradient(135deg,var(--primary) 50%,transparent 50%); background-position:right .95rem center,right .65rem center; background-repeat:no-repeat; background-size:.3rem .3rem }
-    button { cursor:pointer; border:1px solid var(--line-strong); padding:.46rem .75rem; background:var(--tint); color:var(--primary); font-weight:650 }
-    button:not(:disabled):hover { background:#dfebff }
+    button { cursor:pointer; border:1px solid var(--line-strong); padding:.3rem .65rem; background:#fff; color:var(--primary); font-weight:600 }
+    button:not(:disabled):hover { background:var(--tint) }
     .primary { background:var(--primary); color:white; border-color:transparent }
-    .primary:not(:disabled):hover { background:#183d9b }
-    .logout button { color:#fff; background:transparent; border-color:#7a95c6 }
-    .logout button:not(:disabled):hover { background:#263c6f }
+    .primary:not(:disabled):hover { background:#005480 }
     button:disabled { cursor:default; opacity:.55 }
     :focus-visible { outline:3px solid #3379e7; outline-offset:2px }
     ul { padding:0; margin:.8rem 0 0; list-style:none }
-    .company { display:flex; gap:.65rem; align-items:center; justify-content:space-between; padding:.65rem 0; border-top:1px solid var(--line) }
-    .company:first-child { border-top:0 }
-    .hint,.company small { display:block; color:var(--muted); font-size:.875rem }
+    .company { display:flex; gap:.65rem; align-items:center; justify-content:space-between; padding:.5rem .4rem; border-top:1px solid var(--line); font-size:.875rem }
+    .company:nth-child(odd) { background:#f5f6f8 }
+    .hint,.company small { display:block; color:var(--muted); font-size:.75rem }
     .company strong,.company small { overflow-wrap:anywhere }
     .actions { justify-content:flex-start; margin-top:1.1rem }
     #status { margin-top:.8rem; font-size:.9rem }
@@ -61,8 +62,8 @@
     <form class="logout" action="/configuracion" method="post"><button name="salir" value="1">Cerrar sesión</button></form>
   </div></header>
   <main class="shell">
-    <nav class="tabs" aria-label="Secciones"><a href="/">Documentos</a><a href="/configuracion" aria-current="page">Configuración</a></nav>
     <h1>Configuración</h1>
+    <nav class="tabs" aria-label="Secciones"><a href="/">Documentos</a><a href="/configuracion" aria-current="page">Configuración</a></nav>
     <p class="intro">Gestiona los RUT de consulta y su empresa o sucursal en Finnegans.</p>
     <div class="layout">
       <section class="panel" aria-labelledby="companies-title">
@@ -71,20 +72,42 @@
       </section>
       <section class="panel" aria-labelledby="form-title">
         <h2 id="form-title">Nueva empresa</h2>
-        <form id="settings" autocomplete="off">
+        <form id="settings" action="/api/configuracion" method="post" autocomplete="off">
           <div class="group fields">
             <div class="field"><label for="rut">RUT de consulta</label><input id="rut" name="rut" placeholder="12.345.678-5" required maxlength="18"></div>
             <div class="field"><label for="name">Razón social</label><input id="name" name="name" required maxlength="180"></div>
           </div>
           <div class="group">
             <h3>GDExpress</h3>
-            <div class="field"><label for="gdAuthKey">AuthKey</label><input id="gdAuthKey" name="gdAuthKey" type="password" autocomplete="new-password" maxlength="1000" required></div>
+            <div class="field">
+              <label id="gdAuthKey-label" for="gdAuthKey">AuthKey</label>
+              <div class="credential">
+                <input id="gdAuthKey" name="gdAuthKey" type="password" autocomplete="new-password" spellcheck="false" maxlength="1000" required>
+                <button id="gdAuthKey-toggle" type="button" aria-controls="gdAuthKey gdAuthKey-value" aria-labelledby="gdAuthKey-toggle gdAuthKey-label">Mostrar</button>
+              </div>
+              <output id="gdAuthKey-value" class="credential-value" for="gdAuthKey" hidden></output>
+            </div>
           </div>
           <div class="group">
             <h3>Finnegans · Fisterra</h3>
             <div class="fields">
-              <div class="field"><label for="clientId">Client ID</label><input id="clientId" name="clientId" maxlength="400" required></div>
-              <div class="field"><label for="clientSecret">Client Secret</label><input id="clientSecret" name="clientSecret" type="password" autocomplete="new-password" maxlength="1600" required></div>
+              <div class="field">
+                <label id="clientId-label" for="clientId">Client ID</label>
+                <div class="credential">
+                  <input id="clientId" name="clientId" type="password" autocomplete="new-password" spellcheck="false" maxlength="400" required>
+                  <button id="clientId-toggle" type="button" aria-controls="clientId clientId-value" aria-labelledby="clientId-toggle clientId-label">Mostrar</button>
+                </div>
+                <output id="clientId-value" class="credential-value" for="clientId" hidden></output>
+              </div>
+              <div class="field">
+                <label id="clientSecret-label" for="clientSecret">Client Secret</label>
+                <div class="credential">
+                  <input id="clientSecret" name="clientSecret" type="password" autocomplete="new-password" spellcheck="false" maxlength="1600" required>
+                  <button id="clientSecret-toggle" type="button" aria-controls="clientSecret clientSecret-value" aria-labelledby="clientSecret-toggle clientSecret-label">Mostrar</button>
+                </div>
+                <output id="clientSecret-value" class="credential-value" for="clientSecret" hidden></output>
+              </div>
+              <p id="credential-hint" class="hint wide" hidden>Deja vacíos los campos con asteriscos para conservar sus valores guardados.</p>
             </div>
           </div>
           <div id="association" class="group field" hidden>
@@ -109,8 +132,17 @@
     const test = document.querySelector('#test');
     const save = document.querySelector('#save');
     const newCompany = document.querySelector('#new');
+    const credentialHint = document.querySelector('#credential-hint');
+    const credentials = ['gdAuthKey', 'clientId', 'clientSecret'].map(field => ({
+      input: form.elements[field],
+      button: document.getElementById(`${field}-toggle`),
+      output: document.getElementById(`${field}-value`),
+      configured: false,
+      loading: false,
+    }));
     let storageReady = false;
     let busy = false;
+    let selection = 0;
 
     function show(message, error = false) {
       status.textContent = message;
@@ -122,6 +154,7 @@
       newCompany.disabled = busy;
       save.disabled = busy || !storageReady || association.hidden || !branch.value;
       for (const input of [...form.querySelectorAll('input'), branch]) input.disabled = busy;
+      for (const { button, loading } of credentials) button.disabled = busy || loading;
     }
 
     function resetAssociation() {
@@ -131,15 +164,20 @@
     }
 
     function selectCompany(company) {
+      selection++;
       form.reset();
       form.elements.rut.value = company?.rut ?? '';
       form.elements.rut.readOnly = Boolean(company);
       form.elements.name.value = company?.name ?? '';
       document.querySelector('#form-title').textContent = company ? 'Editar empresa' : 'Nueva empresa';
-      for (const [field, configured] of [['gdAuthKey', company?.gdConfigured], ['clientId', company?.finConfigured], ['clientSecret', company?.finConfigured]]) {
-        form.elements[field].required = !configured;
-        form.elements[field].placeholder = configured ? 'Deja vacío para conservar el valor guardado' : '';
+      for (const credential of credentials) {
+        const { input } = credential;
+        credential.configured = Boolean(input.name === 'gdAuthKey' ? company?.gdConfigured : company?.finConfigured);
+        credential.loading = false;
+        input.required = !credential.configured;
+        maskCredential(credential);
       }
+      credentialHint.hidden = !credentials.some(({ configured }) => configured);
       resetAssociation();
       show(company?.branch ? `Asociación guardada: ${company.branch.code} · ${company.branch.name}` : '');
     }
@@ -153,6 +191,53 @@
       if (!response.ok) throw new Error(payload.error);
       return payload;
     }
+
+    function maskCredential({ input, button, output, configured }) {
+      input.type = 'password';
+      input.placeholder = configured ? '********' : '';
+      output.hidden = true;
+      output.textContent = '';
+      button.textContent = 'Mostrar';
+    }
+
+    for (const credential of credentials) {
+      const { input, button, output } = credential;
+      button.addEventListener('click', async () => {
+        if (input.type === 'text' || !output.hidden) return maskCredential(credential);
+        if (!input.value && credential.configured) {
+          const currentSelection = selection;
+          credential.loading = true;
+          updateButtons();
+          try {
+            const result = await api({ action: 'reveal', field: input.name, rut: form.elements.rut.value });
+            if (currentSelection !== selection || busy) return;
+            if (!input.value) {
+              output.hidden = false;
+              output.textContent = result.value;
+            }
+          } catch (error) {
+            if (currentSelection === selection) show(error.message, true);
+            return;
+          } finally {
+            if (currentSelection === selection) {
+              credential.loading = false;
+              updateButtons();
+            }
+          }
+        }
+        if (output.hidden) input.type = 'text';
+        button.textContent = 'Ocultar';
+      });
+    }
+
+    window.addEventListener('pagehide', () => {
+      selection++;
+      for (const credential of credentials) {
+        credential.loading = false;
+        maskCredential(credential);
+      }
+      updateButtons();
+    });
 
     async function loadCompanies() {
       const data = await api();

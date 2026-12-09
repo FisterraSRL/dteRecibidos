@@ -1,4 +1,4 @@
-import { configForRut, readRegistry, registryAvailable, requireRegistry, saveRegistry } from '../lib/company-registry.mjs';
+import { readRegistry, registryAvailable, requireRegistry, saveRegistry } from '../lib/company-registry.mjs';
 import { listBranches } from '../lib/finnegans.mjs';
 import { RequestError, testRecipient } from '../lib/gdexpress.mjs';
 import { fail, json, protectConfiguration } from '../lib/web.mjs';
@@ -60,14 +60,25 @@ export async function POST(request) {
   try {
     const config = protectConfiguration(request);
     const input = await readBody(request);
-    if (!['test', 'save'].includes(input.action)) throw new RequestError(400, 'Acción de configuración inválida.');
+    if (!['test', 'save', 'reveal'].includes(input.action)) throw new RequestError(400, 'Acción de configuración inválida.');
     if (input.action === 'save') requireRegistry();
     const registry = await readRegistry();
     const rut = validRut(input.rut);
-    const name = value(input.name, 180, 'Razón social');
     const previous = registry.entries.find(entry => entry.rut === rut);
-    const gdAuthKey = value(input.gdAuthKey || previous?.gdAuthKey ||
-      (config.companies.has(rut) ? configForRut(config, registry, rut).authKey : ''), 1000, 'AuthKey');
+    const savedAuthKey = previous?.gdAuthKey || (config.companies.has(rut) ? config.authKey : '');
+    if (input.action === 'reveal') {
+      const credentials = new Map([
+        ['gdAuthKey', savedAuthKey],
+        ['clientId', previous?.finnegans.clientId],
+        ['clientSecret', previous?.finnegans.clientSecret],
+      ]);
+      if (!credentials.has(input.field)) throw new RequestError(400, 'Selecciona una credencial válida.');
+      const credential = credentials.get(input.field);
+      if (!credential) throw new RequestError(404, 'Todavía no hay un valor guardado para este campo.');
+      return json({ value: credential });
+    }
+    const name = value(input.name, 180, 'Razón social');
+    const gdAuthKey = value(input.gdAuthKey || savedAuthKey, 1000, 'AuthKey');
     const finnegans = {
       clientId: value(input.clientId || previous?.finnegans.clientId, 400, 'Client ID'),
       clientSecret: value(input.clientSecret || previous?.finnegans.clientSecret, 1600, 'Client Secret'),
