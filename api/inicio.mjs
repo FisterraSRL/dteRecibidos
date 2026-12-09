@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import configTools from '../lib/config.cjs';
 import { mergeCompanies, readRegistry } from '../lib/company-registry.mjs';
-import { documentViewerHeaders, fail, readConfig, reply } from '../lib/web.mjs';
+import { fail, readConfig, replyDocuments } from '../lib/web.mjs';
 
 export async function GET() {
   try {
@@ -11,7 +11,7 @@ export async function GET() {
       '<!-- Navegación web -->',
       '<nav class="tabs" aria-label="Secciones"><a href="/" aria-current="page">Documentos</a><a href="/configuracion">Configuración</a></nav>',
     );
-    return reply(html, 200, 'text/html; charset=utf-8', documentViewerHeaders);
+    return replyDocuments(html);
   } catch (error) {
     return fail(error);
   }

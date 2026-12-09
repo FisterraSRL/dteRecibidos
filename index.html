@@ -632,9 +632,18 @@
     form.addEventListener('change', () => clearResults('Pulsa Buscar folios para consultar este período.'));
     if (document.querySelector('.tabs')) {
       productTools.hidden = false;
-      recipient.addEventListener('change', refreshProductAccess);
-      window.addEventListener('pageshow', event => { if (event.persisted) refreshProductAccess(); });
-      refreshProductAccess();
+      if (window.self === window.top) {
+        recipient.addEventListener('change', refreshProductAccess);
+        window.addEventListener('pageshow', event => { if (event.persisted) refreshProductAccess(); });
+        refreshProductAccess();
+      } else {
+        for (const link of document.querySelectorAll('a[href="/configuracion"]')) {
+          link.target = '_blank';
+          link.rel = 'noopener';
+        }
+        productSettings.hidden = false;
+        showStatus(productStatus, 'Para sincronizar o asociar productos, abre Configuración en otra pestaña.');
+      }
     }
 
     form.addEventListener('submit', async event => {
