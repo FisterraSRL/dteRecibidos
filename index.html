@@ -59,7 +59,7 @@
     .search:hover:not(:disabled) { background: var(--primary-dark); }
     .summary { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; padding: .55rem .4rem; }
     #count { color: var(--muted); font-size: .8125rem; }
-    .table-scroll { overflow-x: auto; }
+    .table-scroll { overflow-x: auto; container-type: inline-size; }
     table { width: 100%; border-collapse: collapse; text-align: left; }
     #grid > table { min-width: 46rem; border-inline: 1px solid var(--line); }
     th { background: #eef0f2; color: #263646; font-size: .8125rem; font-weight: 600; }
@@ -79,23 +79,32 @@
     .amount { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .row-actions { display: flex; align-items: center; justify-content: flex-end; gap: .45rem; white-space: nowrap; }
     .detail-row > td:last-child { text-align: left; padding: .75rem .7rem; background: #f1f6fa; }
-    .detail-panel { border-left: 2px solid #55a8cc; padding: .15rem .65rem; }
+    .detail-panel { position: sticky; left: .7rem; max-width: calc(100cqw - 1.4rem); border-left: 2px solid #55a8cc; padding: .15rem .65rem; }
     .detail-panel h3 { font-size: 1rem; margin: 0 0 .55rem; }
     .detail-panel .issuer-rut { margin-top: .15rem; }
-    .detail-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 19rem); align-items: start; gap: 1rem; }
+    .detail-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; }
     .items-scroll { overflow-x: auto; }
     .items { background: #fff; font-size: .875rem; }
     .items th, .items td { padding: .55rem .7rem; }
     .items th:last-child, .items td:last-child { padding-right: .7rem; }
-    .totals { margin: 0; border: 1px solid var(--line); border-radius: .45rem; padding: .55rem .8rem; background: #fff; }
+    .totals { justify-self: end; width: min(100%, 19rem); margin: 0; border: 1px solid var(--line); border-radius: .45rem; padding: .55rem .8rem; background: #fff; }
     .totals div { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; padding: .2rem 0; font-size: .875rem; }
     .totals dd { font-weight: 650; white-space: nowrap; margin: 0; font-variant-numeric: tabular-nums; }
     .totals .grand { margin-top: .3rem; border-top: 1px solid var(--line); padding-top: .5rem; }
     .detail-note { color: var(--muted); font-size: .875rem; margin-bottom: .55rem; }
     .detail-error { color: #882d23; font-size: .875rem; }
-    @media (max-width: 47rem) { .detail-content { grid-template-columns: minmax(0, 1fr); } }
-    #message, #downloadStatus { color: var(--muted); padding: .7rem .6rem; font-size: .875rem; border-bottom: 1px solid var(--line); }
-    #message.error, #downloadStatus.error { background: #fff1ed; color: #882d23; }
+    #message, #pdf-status { color: var(--muted); padding: .7rem .6rem; font-size: .875rem; border-bottom: 1px solid var(--line); }
+    #message.error, #pdf-status.error { background: #fff1ed; color: #882d23; }
+    .pdf-dialog { width: min(calc(100% - 1.5rem), 67rem); height: min(calc(100dvh - 1.5rem), 56rem); max-width: none; max-height: none; border: 1px solid var(--line-strong); border-radius: .45rem; padding: 0; color: inherit; background: #fff; }
+    .pdf-dialog[open] { display: flex; flex-direction: column; }
+    .pdf-dialog::backdrop { background: #1826368c; }
+    .pdf-toolbar { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .35rem .8rem; padding: .6rem .7rem; border-bottom: 1px solid var(--line); }
+    .pdf-toolbar h2 { font-size: 1rem; }
+    .pdf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+    .pdf-actions .pdf { border-color: var(--line-strong); text-decoration: none; }
+    .pdf-actions .pdf:hover { background: var(--tint); }
+    .pdf-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: #eef0f2; }
+    body:has(.pdf-dialog[open]) { overflow: hidden; }
     [hidden] { display: none !important; }
     @media (max-width: 38rem) {
       .field { flex: 1 1 auto; }
@@ -147,9 +156,20 @@
         </table>
       </div>
       <p id="message" role="status">Selecciona un período y pulsa Buscar folios.</p>
-      <p id="downloadStatus" role="status" hidden></p>
     </section>
   </main>
+  <dialog id="pdf-dialog" class="pdf-dialog" aria-labelledby="pdf-title">
+    <header class="pdf-toolbar">
+      <h2 id="pdf-title">Vista previa del PDF</h2>
+      <div class="pdf-actions">
+        <a id="pdf-open" class="pdf" target="_blank" rel="noopener" hidden>Abrir en otra pestaña</a>
+        <a id="pdf-download" class="pdf" hidden>Descargar PDF</a>
+        <form method="dialog"><button class="pdf" autofocus>Cerrar</button></form>
+      </div>
+    </header>
+    <p id="pdf-status" role="status"></p>
+    <iframe id="pdf-frame" class="pdf-frame" title="Vista previa del PDF" hidden></iframe>
+  </dialog>
   <script>
     const form = document.getElementById('filters');
     const search = document.getElementById('search');
@@ -159,7 +179,14 @@
     const message = document.getElementById('message');
     const count = document.getElementById('count');
     const body = document.getElementById('documents');
-    const downloadStatus = document.getElementById('downloadStatus');
+    const pdfDialog = document.getElementById('pdf-dialog');
+    const pdfTitle = document.getElementById('pdf-title');
+    const pdfStatus = document.getElementById('pdf-status');
+    const pdfFrame = document.getElementById('pdf-frame');
+    const pdfOpen = document.getElementById('pdf-open');
+    const pdfDownload = document.getElementById('pdf-download');
+    let pdfRequest;
+    let pdfUrl;
     const decimal = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 6 });
     const types = {
       33: 'Factura afecta', 34: 'Factura exenta', 43: 'Liquidación factura',
@@ -275,36 +302,60 @@
       panel.replaceChildren(detailNode('h3', `Detalle del folio ${item.folio}`), content);
     }
 
-    async function request(path) {
-      const response = await fetch(path, { cache: 'no-store' });
+    async function request(path, signal) {
+      const response = await fetch(path, { cache: 'no-store', signal });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.error || 'El servidor local no pudo completar la solicitud.');
+        throw new Error(data?.error || 'El servidor no pudo completar la solicitud.');
       }
       return response;
     }
 
-    async function download(document, button) {
-      button.disabled = true;
-      button.textContent = 'Descargando…';
-      showStatus(downloadStatus, '');
+    function clearPdf() {
+      pdfRequest?.abort();
+      pdfFrame.hidden = true;
+      pdfFrame.removeAttribute('src');
+      for (const link of [pdfOpen, pdfDownload]) {
+        link.hidden = true;
+        link.removeAttribute('href');
+      }
+      if (pdfUrl) {
+        URL.revokeObjectURL(pdfUrl);
+        pdfUrl = undefined;
+      }
+    }
+
+    pdfDialog.addEventListener('close', () => {
+      if (!pdfDialog.open) clearPdf();
+    });
+
+    async function viewPdf(item) {
+      clearPdf();
+      const { signal } = pdfRequest = new AbortController();
+      pdfTitle.textContent = `PDF del folio ${item.folio}`;
+      showStatus(pdfStatus, 'Cargando el PDF…');
+      pdfDialog.showModal();
       try {
-        const response = await request(document.pdf);
+        const response = await request(item.pdf, signal);
         const file = await response.blob();
+        if (signal.aborted || !pdfDialog.open) return;
         if (file.type !== 'application/pdf') throw new Error('La respuesta no contiene un PDF.');
-        const href = URL.createObjectURL(file);
-        const link = window.document.createElement('a');
-        link.href = href;
-        link.download = `DTE_${document.rutEmisor}_${document.tipo}_${document.folio}.pdf`;
-        window.document.body.append(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(href), 30000);
+        pdfUrl = URL.createObjectURL(file);
+        pdfDownload.download = `DTE_${item.rutEmisor}_${item.tipo}_${item.folio}.pdf`;
+        for (const link of [pdfOpen, pdfDownload]) {
+          link.href = pdfUrl;
+          link.hidden = false;
+        }
+        if (navigator.pdfViewerEnabled === false) {
+          showStatus(pdfStatus, 'Abre el PDF en otra pestaña o descárgalo para verlo.');
+        } else {
+          pdfFrame.title = pdfTitle.textContent;
+          pdfFrame.src = pdfUrl;
+          pdfFrame.hidden = false;
+          showStatus(pdfStatus, '');
+        }
       } catch (error) {
-        if (button.isConnected) showStatus(downloadStatus, `Folio ${document.folio}: ${error.message}`, true);
-      } finally {
-        button.disabled = false;
-        button.textContent = 'Descargar PDF';
+        if (!signal.aborted && pdfDialog.open) showStatus(pdfStatus, error.message, true);
       }
     }
 
@@ -323,9 +374,10 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'pdf';
-        button.textContent = 'Descargar PDF';
-        button.setAttribute('aria-label', `Descargar PDF del folio ${item.folio} de ${item.proveedor || item.rutEmisor}`);
-        button.addEventListener('click', () => download(item, button));
+        button.textContent = 'Ver PDF';
+        button.setAttribute('aria-haspopup', 'dialog');
+        button.setAttribute('aria-label', `Ver PDF del folio ${item.folio} de ${item.proveedor || item.rutEmisor}`);
+        button.addEventListener('click', () => viewPdf(item));
         const currency = documentCurrency(item);
         cell(row, money(item.total, currency), 'amount');
         const taxCell = cell(row, money(item.iva, currency), 'amount');
@@ -379,7 +431,6 @@
       body.replaceChildren();
       count.textContent = '';
       showStatus(message, text);
-      showStatus(downloadStatus, '');
     }
 
     form.addEventListener('change', () => clearResults('Pulsa Buscar folios para consultar este período.'));

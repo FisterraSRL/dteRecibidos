@@ -80,7 +80,7 @@ async function start(clave) {
       const route = new URL(req.url, url);
       if (route.pathname === '/') {
         return send(res, 200, 'text/html; charset=utf-8', html, {
-          'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'",
+          'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; frame-src blob:; frame-ancestors 'none'; base-uri 'none'",
         });
       }
 
