@@ -58,13 +58,18 @@
     .search { background: var(--primary); color: #fff; border: 1px solid transparent; padding: .25rem .85rem; min-height: 2.08rem; font-size: .875rem; }
     .search:hover:not(:disabled) { background: var(--primary-dark); }
     .product-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem; margin-top: .55rem; }
-    .product-tools p, .product-tools a, .product-picker { font-size: .8125rem; }
+    .product-tools p, .product-tools a, .product-picker, .product-popover { font-size: .8125rem; }
     .product-tools a { color: var(--primary); }
-    .product-tools p, .product-picker p { color: var(--muted); }
-    .product-tools .error, .product-picker .error { color: #882d23; }
+    .product-tools p, .product-popover p { color: var(--muted); }
+    .product-tools .error, .product-popover .error { color: #882d23; }
     .product-picker { width: clamp(9rem, 24vw, 20rem); }
-    .product-picker summary { color: var(--primary); cursor: pointer; overflow-wrap: anywhere; }
-    .product-picker input { display: block; width: 100%; background: #fff; color: inherit; border: 1px solid var(--line-strong); border-radius: .25rem; padding: .3rem .45rem; margin-top: .32rem; }
+    .product-trigger { width: 100%; display: flex; gap: .4rem; justify-content: space-between; align-items: baseline; color: var(--primary); background: #fff; border: 1px solid var(--line); padding: .3rem .45rem; text-align: left; overflow-wrap: anywhere; }
+    .product-trigger::after { content: ""; flex: none; width: .34rem; height: .34rem; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-.12rem) rotate(45deg); }
+    .product-trigger:hover { background: var(--tint); }
+    .product-popover { position: fixed; inset: auto; margin: 0; padding: .55rem; max-width: none; color: inherit; background: #fff; border: 1px solid var(--line-strong); border-radius: .35rem; box-shadow: 0 .35rem 1.25rem #18263638; overflow-y: auto; }
+    .product-popover:popover-open { display: flex; flex-direction: column; }
+    .product-popover input { flex: none; display: block; width: 100%; background: #fff; color: inherit; border: 1px solid var(--line-strong); border-radius: .25rem; padding: .3rem .45rem; }
+    .product-popover p { margin-top: .3rem; }
     .product-options { margin: .3rem 0 0; padding: 0; max-height: 14rem; overflow-y: auto; list-style: none; border: 1px solid var(--line); background: #fff; }
     .product-options button { display: block; width: 100%; padding: .3rem .45rem; color: var(--primary); border: 0; border-radius: 0; background: transparent; text-align: left; overflow-wrap: anywhere; }
     .product-options button:hover, .product-options button:focus-visible { background: var(--tint); }
@@ -280,6 +285,8 @@
     let invoiceReview;
     let invoiceBusy = false;
     const invoiceStates = { pending: 'Pendiente', sending: 'Enviando', sent: 'Enviado', error: 'Error', unknown: 'Por verificar' };
+    let productPickerId = 0;
+    let openProductPicker;
     const pdfDialog = document.getElementById('pdf-dialog');
     const pdfTitle = document.getElementById('pdf-title');
     const pdfStatus = document.getElementById('pdf-status');
@@ -650,27 +657,72 @@
       }
     });
 
+    function positionProductPicker() {
+      if (!openProductPicker) return;
+      const { popup, trigger } = openProductPicker;
+      const viewport = window.visualViewport;
+      const left = viewport?.offsetLeft ?? 0;
+      const top = viewport?.offsetTop ?? 0;
+      const width = viewport?.width ?? document.documentElement.clientWidth;
+      const height = viewport?.height ?? document.documentElement.clientHeight;
+      const margin = 8;
+      const gap = 5;
+      const rect = trigger.getBoundingClientRect();
+      if (!rect.width || rect.bottom < top || rect.top > top + height ||
+          rect.right < left || rect.left > left + width) {
+        if (popup.matches(':popover-open')) popup.hidePopover();
+        return;
+      }
+      const popupWidth = Math.min(352, width - margin * 2);
+      const above = Math.max(0, rect.top - top - gap - margin);
+      const below = Math.max(0, top + height - rect.bottom - gap - margin);
+      const openBelow = below >= 248 || below >= above;
+      Object.assign(popup.style, {
+        width: `${popupWidth}px`,
+        left: `${Math.max(left + margin, Math.min(rect.right - popupWidth, left + width - popupWidth - margin))}px`,
+        maxHeight: `${openBelow ? below : above}px`,
+        top: openBelow ? `${rect.bottom + gap}px` : 'auto',
+        bottom: openBelow ? 'auto' : `${document.documentElement.clientHeight - rect.top + gap}px`,
+      });
+    }
+
+    window.addEventListener('scroll', positionProductPicker, { capture: true, passive: true });
+    window.addEventListener('resize', positionProductPicker);
+    window.visualViewport?.addEventListener('resize', positionProductPicker);
+    window.visualViewport?.addEventListener('scroll', positionProductPicker);
+
     function productPicker(line, rut, catalog, saved, onSaved) {
-      const details = detailNode('details', '', 'product-picker');
-      const summary = detailNode('summary', '');
+      const picker = detailNode('div', '', 'product-picker');
+      const trigger = detailNode('button', '', 'product-trigger');
+      const popup = detailNode('div', '', 'product-popover');
+      popup.id = `product-picker-${++productPickerId}`;
+      popup.setAttribute('popover', 'auto');
+      popup.setAttribute('role', 'dialog');
+      trigger.type = 'button';
+      trigger.setAttribute('popovertarget', popup.id);
+      trigger.setAttribute('aria-controls', popup.id);
+      trigger.setAttribute('aria-haspopup', 'dialog');
       const filter = detailNode('input', '');
       const options = detailNode('ul', '', 'product-options');
       const state = detailNode('p', '');
       state.setAttribute('role', 'status');
       filter.type = 'search';
+      filter.autofocus = true;
       filter.maxLength = 150;
       filter.placeholder = 'Código o descripción';
       const label = line.linea || line.lineKey.split(':')[1];
+      popup.setAttribute('aria-label', `Productos para el ítem ${label}`);
       filter.setAttribute('aria-label', `Buscar producto para el ítem ${label}`);
       options.setAttribute('aria-label', `Coincidencias de productos del ítem ${label}`);
       options.hidden = true;
-      details.append(summary, filter, options, state);
+      popup.append(filter, options, state);
+      picker.append(trigger, popup);
       let searchController;
       let timer;
       let saving = false;
 
       function showSelection() {
-        summary.textContent = saved
+        trigger.textContent = saved
           ? `${saved.code} · ${saved.name}${saved.active ? '' : ' (inactivo)'}`
           : 'Seleccionar producto';
       }
@@ -716,13 +768,17 @@
       }
 
       showSelection();
-      details.addEventListener('toggle', () => {
-        if (details.open && !saving) {
-          if (details.matches(':focus-within')) filter.focus();
-          searchCatalog();
+      popup.addEventListener('beforetoggle', event => {
+        if (event.newState === 'open') {
+          openProductPicker = { popup, trigger };
+          positionProductPicker();
         } else {
+          if (openProductPicker?.popup === popup) openProductPicker = undefined;
           stopSearch();
         }
+      });
+      popup.addEventListener('toggle', () => {
+        if (popup.matches(':popover-open') && !saving) searchCatalog();
       });
       filter.addEventListener('input', () => {
         stopSearch();
@@ -733,9 +789,6 @@
         if (event.key === 'ArrowDown' && !options.hidden) {
           event.preventDefault();
           options.querySelector('button')?.focus();
-        } else if (event.key === 'Escape') {
-          details.open = false;
-          summary.focus();
         }
       });
       async function saveProduct(code) {
@@ -751,8 +804,7 @@
           }));
           showSelection();
           onSaved(line.lineKey, saved);
-          details.open = false;
-          summary.focus();
+          if (popup.matches(':popover-open')) popup.hidePopover();
           showStatus(state, saved ? 'Asociación guardada.' : 'Asociación eliminada.');
         } catch (error) {
           showStatus(state, error.message, true);
@@ -762,7 +814,7 @@
           options.hidden = !options.children.length;
         }
       }
-      return details;
+      return picker;
     }
 
     async function addProductColumn(table, lines, item, rut, onProducts) {
@@ -923,6 +975,7 @@
     }
 
     function clearResults(text) {
+      openProductPicker?.popup.hidePopover();
       body.replaceChildren();
       invoices.clear();
       invoiceColumn.hidden = invoiceTools.hidden = true;
