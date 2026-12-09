@@ -1,10 +1,11 @@
 import { findReceived, RequestError } from '../lib/gdexpress.mjs';
-import { fail, json, protect, seal } from '../lib/web.mjs';
+import { fail, json, isSameSite, readConfig, seal } from '../lib/web.mjs';
 import { configForRut, mergeCompanies, readRegistry } from '../lib/company-registry.mjs';
 
 export async function GET(request) {
   try {
-    const config = protect(request);
+    if (!isSameSite(request)) throw new RequestError(403, 'Abre el buscador desde su dirección habitual.');
+    const config = readConfig();
     const registry = await readRegistry();
     mergeCompanies(config, registry);
     const query = new URL(request.url).searchParams;

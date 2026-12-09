@@ -34,11 +34,12 @@ para el entorno **Production**.
 | `GDEXPRESS_BASE_URL` | URL base de la API del equipo GDExpress. |
 | `GDEXPRESS_AUTH_KEY` | Clave de GDExpress. Guarda la variable como secreta. |
 | `GDEXPRESS_COMPANIES` | Arreglo JSON con los objetos `rut` y `name` del ejemplo local. |
-| `APP_ACCESS_CODE` | Contraseña exclusiva del sitio, de al menos 12 caracteres. Guarda la variable como secreta. |
+| `APP_ACCESS_CODE` | Contraseña de Configuración, de al menos 12 caracteres. Guarda la variable como secreta. |
 
 Las variables se leen en las funciones de Vercel. Despliega una nueva versión
-después de modificarlas. La contraseña del sitio se usa para iniciar sesión en
-el navegador, y la AuthKey se reserva para la comunicación con GDExpress.
+después de modificarlas. Cualquiera con la URL puede consultar los folios,
+abrir su detalle y descargar los PDF. La contraseña protege la pantalla de
+Configuración y su API. La AuthKey se usa en el servidor.
 
 ### Configuración de empresas
 

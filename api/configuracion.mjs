@@ -1,7 +1,7 @@
 import { configForRut, readRegistry, registryAvailable, requireRegistry, saveRegistry } from '../lib/company-registry.mjs';
 import { listBranches } from '../lib/finnegans.mjs';
 import { RequestError, testRecipient } from '../lib/gdexpress.mjs';
-import { fail, json, protect } from '../lib/web.mjs';
+import { fail, json, protectConfiguration } from '../lib/web.mjs';
 
 function validRut(value) {
   const compact = typeof value === 'string' ? value.trim().toUpperCase().replace(/[.\s]/g, '') : '';
@@ -32,7 +32,7 @@ function publicCompanies(config, rows) {
 
 export async function GET(request) {
   try {
-    const config = protect(request);
+    const config = protectConfiguration(request);
     const registry = await readRegistry();
     return json({ storageReady: registryAvailable(), companies: publicCompanies(config, registry.entries) });
   } catch (error) {
@@ -58,7 +58,7 @@ async function readBody(request) {
 
 export async function POST(request) {
   try {
-    const config = protect(request);
+    const config = protectConfiguration(request);
     const input = await readBody(request);
     if (!['test', 'save'].includes(input.action)) throw new RequestError(400, 'Acción de configuración inválida.');
     if (input.action === 'save') requireRegistry();

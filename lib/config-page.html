@@ -58,7 +58,7 @@
 </head>
 <body>
   <header><div class="shell"><span class="brand">GDExpress</span>
-    <form class="logout" action="/api/inicio" method="post"><button name="salir" value="1">Cerrar sesión</button></form>
+    <form class="logout" action="/configuracion" method="post"><button name="salir" value="1">Cerrar sesión</button></form>
   </div></header>
   <main class="shell">
     <nav class="tabs" aria-label="Secciones"><a href="/">Documentos</a><a href="/configuracion" aria-current="page">Configuración</a></nav>
@@ -148,6 +148,7 @@
       const response = await fetch('/api/configuracion', data && {
         method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data),
       });
+      if (response.status === 401) location.assign('/configuracion');
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error);
       return payload;
