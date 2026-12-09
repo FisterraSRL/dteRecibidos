@@ -64,3 +64,16 @@ Conserva `DTE_CONFIG_KEY` para poder descifrar los registros guardados.
 
 Sin la base conectada se pueden probar las conexiones y siguen disponibles
 las empresas definidas en `GDEXPRESS_COMPANIES`.
+
+### Catálogo de productos de Finnegans
+
+**Probar conexiones** consulta `producto/list` y guarda el catálogo en
+PostgreSQL, separado por RUT y cuenta de Finnegans. Guardar la asociación
+de empresa habilita ese catálogo en **Documentos**. Allí, con la sesión
+de Configuración activa, **Sincronizar productos con Finnegans** incorpora
+productos nuevos y aplica cambios a los existentes. Los inactivos salen
+del selector y conservan sus asociaciones anteriores.
+
+En el detalle, cada ítem permite buscar por código, nombre o descripción.
+La selección se guarda por RUT receptor, emisor, tipo de DTE, folio y línea.
+El código de Finnegans queda disponible como futuro `ProductoCodigo`.

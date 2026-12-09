@@ -289,7 +289,11 @@
           const found = result.gdexpress.total;
           const gd = found ? `GDExpress encontró ${found} DTE en los últimos 90 días.`
             : 'GDExpress respondió. No se encontraron DTE para comprobar el RUT en los últimos 90 días.';
-          show(`${gd} Finnegans devolvió ${result.branches.length} opciones.`);
+          const catalog = result.products;
+          const products = catalog
+            ? ` Productos: ${catalog.added} nuevos, ${catalog.updated} actualizados, ${catalog.unchanged} sin cambios, ${catalog.invalid} inválidos y ${catalog.duplicates} duplicados omitidos.`
+            : ` Productos: ${result.productsError}`;
+          show(`${gd} Finnegans devolvió ${result.branches.length} opciones.${products}`, Boolean(result.productsError || catalog?.invalid));
         } else {
           const companies = await loadCompanies();
           selectCompany(companies.find(company => company.rut === result.rut));

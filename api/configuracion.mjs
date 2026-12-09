@@ -1,7 +1,8 @@
 import { readRegistry, registryAvailable, requireRegistry, saveRegistry } from '../lib/company-registry.mjs';
-import { listBranches } from '../lib/finnegans.mjs';
+import { getFinnegansToken, listBranches } from '../lib/finnegans.mjs';
 import { RequestError, testRecipient } from '../lib/gdexpress.mjs';
-import { fail, json, protectConfiguration } from '../lib/web.mjs';
+import { syncProducts } from '../lib/products.mjs';
+import { fail, json, protectConfiguration, readJsonBody } from '../lib/web.mjs';
 
 function validRut(value) {
   const compact = typeof value === 'string' ? value.trim().toUpperCase().replace(/[.\s]/g, '') : '';
@@ -42,26 +43,10 @@ export async function GET(request) {
   }
 }
 
-async function readBody(request) {
-  if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') {
-    throw new RequestError(415, 'La configuración debe enviarse desde el formulario del portal.');
-  }
-  if (Number(request.headers.get('Content-Length')) > 12000) throw new RequestError(413, 'La configuración ingresada es demasiado larga.');
-  const text = await request.text();
-  if (text.length > 12000) throw new RequestError(413, 'La configuración ingresada es demasiado larga.');
-  try {
-    const data = JSON.parse(text);
-    if (!data || Array.isArray(data) || typeof data !== 'object') throw new Error();
-    return data;
-  } catch {
-    throw new RequestError(400, 'La configuración enviada no es válida.');
-  }
-}
-
 export async function POST(request) {
   try {
     const config = protectConfiguration(request);
-    const input = await readBody(request);
+    const input = await readJsonBody(request);
     if (!['test', 'save', 'reveal'].includes(input.action)) throw new RequestError(400, 'Acción de configuración inválida.');
     if (input.action === 'save') requireRegistry();
     const registry = await readRegistry();
@@ -85,9 +70,21 @@ export async function POST(request) {
       clientId: value(input.clientId || previous?.finnegans.clientId, 400, 'Client ID'),
       clientSecret: value(input.clientSecret || previous?.finnegans.clientSecret, 1600, 'Client Secret'),
     };
-    const gdexpress = await testRecipient({ ...config, authKey: gdAuthKey }, rut);
-    const branches = await listBranches(finnegans);
-    if (input.action === 'test') return json({ rut, gdexpress, branches });
+    const [gdexpress, token] = await Promise.all([
+      testRecipient({ ...config, authKey: gdAuthKey }, rut),
+      getFinnegansToken(finnegans),
+    ]);
+    if (input.action === 'test') {
+      const [branches, catalog] = await Promise.all([
+        listBranches(token),
+        syncProducts(rut, finnegans.clientId, token).then(
+          products => ({ products }),
+          error => ({ productsError: error instanceof RequestError ? error.message : 'No se pudo sincronizar el catálogo.' }),
+        ),
+      ]);
+      return json({ rut, gdexpress, branches, ...catalog });
+    }
+    const branches = await listBranches(token);
     const branch = branches.find(({ code }) => code === input.branchCode);
     if (!branch) throw new RequestError(400, 'Selecciona una empresa o sucursal devuelta por Finnegans.');
     await saveRegistry(registry, { rut, name, gdAuthKey, finnegans, branch });

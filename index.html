@@ -57,6 +57,15 @@
     button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, .table-scroll:focus-visible { outline: 3px solid #3379e7; outline-offset: 3px; }
     .search { background: var(--primary); color: #fff; border: 1px solid transparent; padding: .25rem .85rem; min-height: 2.08rem; font-size: .875rem; }
     .search:hover:not(:disabled) { background: var(--primary-dark); }
+    .product-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem; margin-top: .55rem; }
+    .product-tools p, .product-tools a, .product-picker { font-size: .8125rem; }
+    .product-tools a { color: var(--primary); }
+    .product-tools p, .product-picker p { color: var(--muted); }
+    .product-tools .error, .product-picker .error { color: #882d23; }
+    .product-picker { width: clamp(9rem, 24vw, 20rem); }
+    .product-picker summary { color: var(--primary); cursor: pointer; overflow-wrap: anywhere; }
+    .product-picker input, .product-picker select { display: block; width: 100%; background: #fff; color: inherit; border: 1px solid var(--line-strong); border-radius: .25rem; padding: .3rem .45rem; margin-top: .32rem; }
+    .product-picker select { appearance: auto; background-image: none; }
     .summary { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; padding: .55rem .4rem; }
     #count { color: var(--muted); font-size: .8125rem; }
     .table-scroll { overflow-x: auto; container-type: inline-size; }
@@ -87,6 +96,7 @@
     .items { background: #fff; font-size: .875rem; }
     .items th, .items td { padding: .55rem .7rem; }
     .items th:last-child, .items td:last-child { padding-right: .7rem; }
+    .items .product-heading { text-align: left; }
     .totals { justify-self: end; width: min(100%, 19rem); margin: 0; border: 1px solid var(--line); border-radius: .45rem; padding: .55rem .8rem; background: #fff; }
     .totals div { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; padding: .2rem 0; font-size: .875rem; }
     .totals dd { font-weight: 650; white-space: nowrap; margin: 0; font-variant-numeric: tabular-nums; }
@@ -138,6 +148,11 @@
         </div>
         <button id="search" class="search" type="submit">Buscar folios</button>
       </form>
+      <div id="product-tools" class="product-tools" hidden>
+        <button id="sync-products" class="pdf" type="button" disabled>Sincronizar productos con Finnegans</button>
+        <a id="product-settings" href="/configuracion" hidden>Ir a Configuración</a>
+        <p id="product-status" role="status"></p>
+      </div>
     </section>
     <section class="results" aria-labelledby="resultTitle">
       <div class="summary">
@@ -179,6 +194,13 @@
     const message = document.getElementById('message');
     const count = document.getElementById('count');
     const body = document.getElementById('documents');
+    const productTools = document.getElementById('product-tools');
+    const syncProducts = document.getElementById('sync-products');
+    const productSettings = document.getElementById('product-settings');
+    const productStatus = document.getElementById('product-status');
+    let productAccess = Promise.resolve(false);
+    let accessVersion = 0;
+    let syncing = false;
     const pdfDialog = document.getElementById('pdf-dialog');
     const pdfTitle = document.getElementById('pdf-title');
     const pdfStatus = document.getElementById('pdf-status');
@@ -243,9 +265,10 @@
       const issueDate = /^\d{4}-\d{2}-\d{2}$/.test(data.emision)
         ? data.emision.split('-').reverse().join('/') : '';
       if (issueDate) lines.append(detailNode('p', `Fecha de emisión ${issueDate}`, 'detail-note'));
+      let table;
       if (data.items.length) {
         const scroll = detailNode('div', '', 'items-scroll');
-        const table = detailNode('table', '', 'items');
+        table = detailNode('table', '', 'items');
         table.setAttribute('aria-label', `Ítems del folio ${item.folio}`);
         const header = table.createTHead().insertRow();
         for (const [index, label] of ['Descripción', 'Cantidad', 'Precio unitario', 'Subtotal'].entries()) {
@@ -300,15 +323,179 @@
       addAmount('Total', money(data.total ?? item.total, currency), 'grand');
       content.append(lines, totals);
       panel.replaceChildren(detailNode('h3', `Detalle del folio ${item.folio}`), content);
+      return table;
     }
 
-    async function request(path, signal) {
-      const response = await fetch(path, { cache: 'no-store', signal });
+    async function request(path, options = {}) {
+      const response = await fetch(path, { cache: 'no-store', ...options });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.error || 'El servidor no pudo completar la solicitud.');
+        throw Object.assign(new Error(data?.error || 'El servidor no pudo completar la solicitud.'), { status: response.status });
       }
       return response;
+    }
+
+    async function productApi(params, input, signal) {
+      const query = params ? '?' + new URLSearchParams(params) : '';
+      const options = input ? {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal,
+      } : { signal };
+      return (await request('/api/productos' + query, options)).json();
+    }
+
+    function refreshProductAccess() {
+      if (productTools.hidden) return;
+      const check = ++accessVersion;
+      const rut = recipient.value;
+      syncProducts.disabled = true;
+      productSettings.hidden = true;
+      showStatus(productStatus, '');
+      productAccess = (async () => {
+        try {
+          const { configured } = await productApi({ rut });
+          if (check !== accessVersion) return false;
+          syncProducts.disabled = !configured || syncing;
+          productSettings.hidden = configured;
+          if (!configured) showStatus(productStatus, 'Guarda las credenciales de Finnegans para esta empresa.');
+          return configured;
+        } catch (error) {
+          if (check === accessVersion) {
+            productSettings.hidden = error.status !== 401;
+            showStatus(productStatus, error.status === 401 ? 'Inicia sesión para sincronizar o asociar productos.' : error.message, error.status !== 401);
+          }
+          return false;
+        }
+      })();
+    }
+
+    syncProducts.addEventListener('click', async () => {
+      if (syncing) return;
+      syncing = true;
+      const rut = recipient.value;
+      const check = accessVersion;
+      syncProducts.disabled = true;
+      showStatus(productStatus, 'Sincronizando el catálogo de Finnegans…');
+      try {
+        const result = await productApi(null, { action: 'sync', rut });
+        if (check === accessVersion) {
+          showStatus(productStatus, `${result.added} nuevos, ${result.updated} actualizados, ${result.unchanged} sin cambios, ${result.invalid} inválidos y ${result.duplicates} duplicados omitidos.`, Boolean(result.invalid));
+        }
+      } catch (error) {
+        if (check === accessVersion) {
+          showStatus(productStatus, error.message, true);
+          productSettings.hidden = ![401, 409].includes(error.status);
+        }
+      } finally {
+        syncing = false;
+        syncProducts.disabled = !await productAccess;
+      }
+    });
+
+    function productPicker(line, rut, catalog, saved) {
+      const details = detailNode('details', '', 'product-picker');
+      const summary = detailNode('summary', '');
+      const filter = detailNode('input', '');
+      const select = detailNode('select', '');
+      const state = detailNode('p', '');
+      state.setAttribute('role', 'status');
+      filter.type = 'search';
+      filter.maxLength = 150;
+      filter.placeholder = 'Código o descripción';
+      const label = line.linea || line.lineKey.split(':')[1];
+      filter.setAttribute('aria-label', `Buscar producto para el ítem ${label}`);
+      select.setAttribute('aria-label', `Producto Finnegans del ítem ${label}`);
+      details.append(summary, filter, select, state);
+      let searchController;
+      let timer;
+      let saving = false;
+
+      function showSelection() {
+        summary.textContent = saved
+          ? `${saved.code} · ${saved.name}${saved.active ? '' : ' (inactivo)'}`
+          : 'Seleccionar producto';
+      }
+
+      function stopSearch() {
+        clearTimeout(timer);
+        searchController?.abort();
+      }
+
+      async function searchCatalog() {
+        stopSearch();
+        searchController = new AbortController();
+        const { signal } = searchController;
+        select.disabled = true;
+        showStatus(state, 'Buscando productos…');
+        try {
+          const result = await productApi({ rut, q: filter.value }, null, signal);
+          if (signal.aborted) return;
+          const products = result.products ?? [];
+          const options = [new Option('Sin producto', '')];
+          if (saved && !products.some(product => product.code === saved.code)) {
+            options.push(new Option(`${saved.code} · ${saved.name}${saved.active ? '' : ' (inactivo)'}`, saved.code));
+          }
+          for (const product of products) {
+            options.push(new Option([product.code, product.name, product.description].filter(Boolean).join(' · '), product.code));
+          }
+          select.replaceChildren(...options);
+          select.value = saved?.code ?? '';
+          showStatus(state, products.length ? (result.more ? 'Acota la búsqueda para ver más coincidencias.' : '')
+            : (filter.value.trim() ? 'No se encontraron productos.' : 'Aún no hay productos activos. Sincroniza el catálogo.'));
+        } catch (error) {
+          if (!signal.aborted) showStatus(state, error.message, true);
+        } finally {
+          if (!signal.aborted) select.disabled = false;
+        }
+      }
+
+      showSelection();
+      details.addEventListener('toggle', () => {
+        if (details.open && !saving) {
+          if (details.matches(':focus-within')) filter.focus();
+          searchCatalog();
+        } else {
+          stopSearch();
+        }
+      });
+      filter.addEventListener('input', () => {
+        stopSearch();
+        select.disabled = true;
+        timer = setTimeout(searchCatalog, 250);
+      });
+      select.addEventListener('change', async () => {
+        stopSearch();
+        saving = true;
+        filter.disabled = select.disabled = true;
+        showStatus(state, 'Guardando asociación…');
+        try {
+          ({ product: saved } = await productApi(null, {
+            action: 'associate', lineToken: line.productToken, catalog, code: select.value || null,
+          }));
+          showSelection();
+          showStatus(state, saved ? 'Asociación guardada.' : 'Asociación eliminada.');
+        } catch (error) {
+          select.value = saved?.code ?? '';
+          showStatus(state, error.message, true);
+        } finally {
+          saving = false;
+          filter.disabled = select.disabled = false;
+        }
+      });
+      return details;
+    }
+
+    async function addProductColumn(table, lines, item, rut) {
+      if (!table?.isConnected || !lines[0]?.productToken || !await productAccess) return;
+      const token = new URL(item.detalle, location.href).searchParams.get('id');
+      const result = await productApi({ documento: token });
+      if (!table.isConnected || !result.configured) return;
+      const associations = new Map(result.associations.map(row => [row.lineKey, row]));
+      const header = detailNode('th', 'Producto Finnegans', 'product-heading');
+      header.scope = 'col';
+      table.tHead.rows[0].append(header);
+      for (const [index, line] of lines.entries()) {
+        table.tBodies[0].rows[index].insertCell().append(productPicker(line, rut, result.catalog, associations.get(line.lineKey)));
+      }
     }
 
     function clearPdf() {
@@ -336,7 +523,7 @@
       showStatus(pdfStatus, 'Cargando el PDF…');
       pdfDialog.showModal();
       try {
-        const response = await request(item.pdf, signal);
+        const response = await request(item.pdf, { signal });
         const file = await response.blob();
         if (signal.aborted || !pdfDialog.open) return;
         if (file.type !== 'application/pdf') throw new Error('La respuesta no contiene un PDF.');
@@ -361,6 +548,7 @@
 
     function renderDocuments(documents) {
       const fragment = document.createDocumentFragment();
+      const rut = recipient.value;
       for (const [index, item] of documents.entries()) {
         const row = document.createElement('tr');
         cell(row, item.recepcion.split('-').reverse().join('/'), 'number');
@@ -410,8 +598,16 @@
           panel.replaceChildren(status);
           try {
             const response = await request(item.detalle);
-            renderDetail(panel, await response.json(), item, taxCell);
+            const data = await response.json();
+            const table = renderDetail(panel, data, item, taxCell);
             loaded = true;
+            addProductColumn(table, data.items, item, rut).catch(error => {
+              if (panel.isConnected) {
+                const status = detailNode('p', error.message, 'detail-error');
+                status.setAttribute('role', 'status');
+                panel.append(status);
+              }
+            });
           } catch (error) {
             status.textContent = `${error.message} Cierra y vuelve a abrir el detalle para reintentar.`;
             status.className = 'detail-error';
@@ -434,6 +630,12 @@
     }
 
     form.addEventListener('change', () => clearResults('Pulsa Buscar folios para consultar este período.'));
+    if (document.querySelector('.tabs')) {
+      productTools.hidden = false;
+      recipient.addEventListener('change', refreshProductAccess);
+      window.addEventListener('pageshow', event => { if (event.persisted) refreshProductAccess(); });
+      refreshProductAccess();
+    }
 
     form.addEventListener('submit', async event => {
       event.preventDefault();
