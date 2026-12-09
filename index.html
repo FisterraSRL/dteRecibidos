@@ -62,7 +62,7 @@
     .product-tools a { color: var(--primary); }
     .product-tools p, .product-popover p { color: var(--muted); }
     .product-tools .error, .product-popover .error { color: #882d23; }
-    .product-picker { width: clamp(9rem, 24vw, 20rem); }
+    .product-picker { width: 100%; min-width: 9rem; }
     .product-trigger { width: 100%; display: flex; gap: .4rem; justify-content: space-between; align-items: baseline; color: var(--primary); background: #fff; border: 1px solid var(--line); padding: .3rem .45rem; text-align: left; overflow-wrap: anywhere; }
     .product-trigger::after { content: ""; flex: none; width: .34rem; height: .34rem; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-.12rem) rotate(45deg); }
     .product-trigger:hover { background: var(--tint); }
@@ -673,7 +673,7 @@
         if (popup.matches(':popover-open')) popup.hidePopover();
         return;
       }
-      const popupWidth = Math.min(352, width - margin * 2);
+      const popupWidth = Math.min(Math.max(352, rect.width), width - margin * 2);
       const above = Math.max(0, rect.top - top - gap - margin);
       const below = Math.max(0, top + height - rect.bottom - gap - margin);
       const openBelow = below >= 248 || below >= above;
