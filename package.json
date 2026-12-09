@@ -6,7 +6,7 @@
     "node": "24.x"
   },
   "dependencies": {
-    "@vercel/blob": "2.9.0",
+    "@neondatabase/serverless": "1.2.2",
     "saxes": "6.0.0"
   }
 }

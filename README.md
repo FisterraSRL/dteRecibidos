@@ -50,10 +50,17 @@ Al guardar se valida el código de la sucursal contra ese catálogo. Para una
 empresa existente, dejar las credenciales vacías conserva las ya configuradas.
 El RUT guardado queda disponible en **Documentos**.
 
-Para habilitar el guardado, conecta un almacén Vercel Blob **privado** al
-proyecto. La función usa `BLOB_STORE_ID` con OIDC o `BLOB_READ_WRITE_TOKEN`.
-Agrega también `DTE_CONFIG_KEY` como variable secreta de producción, con una
-clave aleatoria de 32 bytes en hexadecimal. El registro se cifra con AES-256-GCM
-antes de guardarse. Conserva esa clave para poder seguir leyendo la configuración.
-Sin almacenamiento conectado se pueden probar las conexiones y se conservan
-disponibles las empresas definidas originalmente en `GDEXPRESS_COMPANIES`.
+Para habilitar el guardado, conecta una base PostgreSQL de Neon al proyecto
+de Vercel en **Production**, con el prefijo `DTE_DATABASE`. La integración
+debe proporcionar `DTE_DATABASE_DATABASE_URL`.
+Agrega `DTE_CONFIG_KEY` como variable secreta de producción, con una clave
+aleatoria de 32 bytes en hexadecimal. Despliega una nueva versión después de
+agregar ambas variables.
+
+En la primera consulta, el portal crea la tabla `public.dte_companies` con un
+registro por RUT. La conexión debe tener permiso para crear esa tabla. La
+configuración de cada empresa se cifra con AES-256-GCM antes de guardarse.
+Conserva `DTE_CONFIG_KEY` para poder descifrar los registros guardados.
+
+Sin la base conectada se pueden probar las conexiones y siguen disponibles
+las empresas definidas en `GDEXPRESS_COMPANIES`.
