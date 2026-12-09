@@ -555,10 +555,10 @@
         cell(row, item.folio, 'number');
         cell(row, types[item.tipo] ? `${types[item.tipo]} (${item.tipo})` : `DTE ${item.tipo}`, 'kind');
         const issuer = cell(row, item.proveedor || 'Proveedor sin nombre');
-        const rut = document.createElement('span');
-        rut.className = 'issuer-rut';
-        rut.textContent = item.rutEmisor;
-        issuer.append(rut);
+        const issuerRut = document.createElement('span');
+        issuerRut.className = 'issuer-rut';
+        issuerRut.textContent = item.rutEmisor;
+        issuer.append(issuerRut);
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'pdf';
