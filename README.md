@@ -39,3 +39,20 @@ para el entorno **Production**.
 Las variables se leen en las funciones de Vercel. Despliega una nueva versión
 después de modificarlas. La contraseña del sitio se usa para iniciar sesión en
 el navegador, y la AuthKey se reserva para la comunicación con GDExpress.
+
+### Configuración de empresas
+
+En **Configuración** se puede dar de alta un RUT receptor con su AuthKey de
+GDExpress y el Client ID y Client Secret de Finnegans. La prueba consulta los
+últimos 90 días en GDExpress y carga `empresaSucursal/list` en Finnegans.
+Al guardar se valida el código de la sucursal contra ese catálogo. Para una
+empresa existente, dejar las credenciales vacías conserva las ya configuradas.
+El RUT guardado queda disponible en **Documentos**.
+
+Para habilitar el guardado, conecta un almacén Vercel Blob **privado** al
+proyecto. La función usa `BLOB_STORE_ID` con OIDC o `BLOB_READ_WRITE_TOKEN`.
+Agrega también `DTE_CONFIG_KEY` como variable secreta de producción, con una
+clave aleatoria de 32 bytes en hexadecimal. El registro se cifra con AES-256-GCM
+antes de guardarse. Conserva esa clave para poder seguir leyendo la configuración.
+Sin almacenamiento conectado se pueden probar las conexiones y se conservan
+disponibles las empresas definidas originalmente en `GDEXPRESS_COMPANIES`.

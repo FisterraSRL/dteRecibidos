@@ -1,17 +1,21 @@
 import { recoverDetail, recoverPdf, RequestError, validDocument } from '../lib/gdexpress.mjs';
 import { fail, json, protect, reply, unseal } from '../lib/web.mjs';
+import { configForRut, mergeCompanies, readRegistry } from '../lib/company-registry.mjs';
 
 export async function GET(request) {
   try {
     const config = protect(request);
+    const registry = await readRegistry();
+    mergeCompanies(config, registry);
     const query = new URL(request.url).searchParams;
     const doc = unseal(query.get('id'), 'document', config);
     if (!validDocument(doc) || !config.companies.has(doc.receptor)) {
       throw new RequestError(404, 'El documento no está disponible. Vuelve a buscar el período.');
     }
-    if (query.get('formato') === 'detalle') return json(await recoverDetail(config, doc));
+    const connection = configForRut(config, registry, doc.receptor);
+    if (query.get('formato') === 'detalle') return json(await recoverDetail(connection, doc));
     if (query.get('formato') !== 'pdf') throw new RequestError(400, 'Selecciona un formato válido.');
-    const pdf = await recoverPdf(config, doc);
+    const pdf = await recoverPdf(connection, doc);
     const name = `DTE_${doc.rutEmisor}_${doc.tipo}_${doc.folio}.pdf`;
     return reply(pdf, 200, 'application/pdf', { 'Content-Disposition': `attachment; filename="${name}"` });
   } catch (error) {

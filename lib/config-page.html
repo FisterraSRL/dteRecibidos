@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuración · DTE recibidos</title>
+  <style>
+    :root { font: 100%/1.5 "Segoe UI",system-ui,sans-serif; color:#172c2b; background:#edf2ef; --green:#174d40; --line:#dbe5df; --muted:#526661 }
+    * { box-sizing:border-box }
+    body { margin:0 }
+    .shell { max-width:80rem; margin:auto; padding-inline:clamp(1rem,4vw,3rem) }
+    header { background:#132d29; color:#f3faf3 }
+    header .shell { min-height:4.5rem; display:flex; align-items:center; justify-content:space-between; gap:1rem }
+    .brand { display:flex; gap:.75rem; align-items:center; font-weight:650 }
+    .brand::before { content:""; width:.65rem; height:1.65rem; border-radius:.15rem; background:#c1e98f }
+    main { padding-block:clamp(1.75rem,5vw,3.75rem) }
+    .tabs { display:flex; gap:1.25rem; margin-bottom:1.25rem; border-bottom:1px solid var(--line) }
+    .tabs a { color:var(--green); text-decoration:none; padding:0 .15rem .55rem }
+    .tabs a[aria-current] { font-weight:700; border-bottom:2px solid var(--green) }
+    h1,h2,h3,p { margin:0 }
+    h1 { font-size:clamp(2rem,5vw,3.35rem); line-height:1.05; letter-spacing:-.055em }
+    h2 { font-size:1.25rem }
+    h3 { font-size:1rem }
+    .intro { color:var(--muted); margin:.65rem 0 1.5rem }
+    .layout { display:grid; grid-template-columns:minmax(14rem,.8fr) minmax(0,1.6fr); gap:1rem; align-items:start }
+    .panel { min-width:0; padding:1.25rem; border:1px solid var(--line); border-radius:.85rem; background:white }
+    .panel-head,.actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.7rem }
+    .fields { display:grid; grid-template-columns:1fr 1fr; gap:.9rem }
+    .wide { grid-column:1/-1 }
+    .group { border-top:1px solid var(--line); padding-top:.9rem; margin-top:1rem }
+    .group h3 { margin-bottom:.65rem }
+    .field { min-width:0; display:grid; align-content:start; gap:.3rem }
+    label { font-size:.875rem; font-weight:650 }
+    input,select,button { font:inherit; border-radius:.4rem }
+    input,select { background:white; color:inherit; padding:.5rem .65rem; border:1px solid #a9bdb4; width:100%; min-width:0 }
+    select { appearance:none; padding-right:1.8rem; background-image:linear-gradient(45deg,transparent 50%,var(--green) 50%),linear-gradient(135deg,var(--green) 50%,transparent 50%); background-position:right .95rem center,right .65rem center; background-repeat:no-repeat; background-size:.3rem .3rem }
+    button { cursor:pointer; border:1px solid #a9bdb4; padding:.46rem .75rem; background:#f4f8f5; color:var(--green); font-weight:650 }
+    .primary { background:var(--green); color:white; border-color:transparent }
+    .logout button { color:#f3faf3; background:transparent; border-color:#6f9288 }
+    button:disabled { cursor:default; opacity:.55 }
+    :focus-visible { outline:3px solid #36806b; outline-offset:2px }
+    ul { padding:0; margin:.8rem 0 0; list-style:none }
+    .company { display:flex; gap:.65rem; align-items:center; justify-content:space-between; padding:.65rem 0; border-top:1px solid var(--line) }
+    .company:first-child { border-top:0 }
+    .hint,.company small { display:block; color:var(--muted); font-size:.875rem }
+    .company strong,.company small { overflow-wrap:anywhere }
+    .actions { justify-content:flex-start; margin-top:1.1rem }
+    #status { margin-top:.8rem; font-size:.9rem }
+    #status.error { color:#882d23 }
+    [hidden] { display:none !important }
+    @media(max-width:47rem) { .layout { grid-template-columns:1fr } }
+    @media(max-width:30rem) { .fields { grid-template-columns:1fr } }
+  </style>
+</head>
+<body>
+  <header><div class="shell"><span class="brand">GDExpress</span>
+    <form class="logout" action="/api/inicio" method="post"><button name="salir" value="1">Cerrar sesión</button></form>
+  </div></header>
+  <main class="shell">
+    <nav class="tabs" aria-label="Secciones"><a href="/">Documentos</a><a href="/configuracion" aria-current="page">Configuración</a></nav>
+    <h1>Configuración</h1>
+    <p class="intro">Gestiona los RUT de consulta y su empresa o sucursal en Finnegans.</p>
+    <div class="layout">
+      <section class="panel" aria-labelledby="companies-title">
+        <div class="panel-head"><h2 id="companies-title">Empresas</h2><button id="new" type="button">Nueva empresa</button></div>
+        <ul id="companies"></ul>
+      </section>
+      <section class="panel" aria-labelledby="form-title">
+        <h2 id="form-title">Nueva empresa</h2>
+        <form id="settings" autocomplete="off">
+          <div class="group fields">
+            <div class="field"><label for="rut">RUT de consulta</label><input id="rut" name="rut" placeholder="12.345.678-5" required maxlength="18"></div>
+            <div class="field"><label for="name">Razón social</label><input id="name" name="name" required maxlength="180"></div>
+          </div>
+          <div class="group">
+            <h3>GDExpress</h3>
+            <div class="field"><label for="gdAuthKey">AuthKey</label><input id="gdAuthKey" name="gdAuthKey" type="password" autocomplete="new-password" maxlength="1000" required></div>
+          </div>
+          <div class="group">
+            <h3>Finnegans · Fisterra</h3>
+            <div class="fields">
+              <div class="field"><label for="clientId">Client ID</label><input id="clientId" name="clientId" maxlength="400" required></div>
+              <div class="field"><label for="clientSecret">Client Secret</label><input id="clientSecret" name="clientSecret" type="password" autocomplete="new-password" maxlength="1600" required></div>
+            </div>
+          </div>
+          <div id="association" class="group field" hidden>
+            <label for="branch">Empresa o sucursal en Finnegans</label>
+            <select id="branch" name="branchCode"></select>
+          </div>
+          <div class="actions">
+            <button id="test" type="button">Probar conexiones</button>
+            <button id="save" type="submit" class="primary" disabled>Guardar asociación</button>
+          </div>
+          <p id="status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+  <script>
+    const form = document.querySelector('#settings');
+    const listing = document.querySelector('#companies');
+    const status = document.querySelector('#status');
+    const branch = document.querySelector('#branch');
+    const association = document.querySelector('#association');
+    const test = document.querySelector('#test');
+    const save = document.querySelector('#save');
+    const newCompany = document.querySelector('#new');
+    let storageReady = false;
+    let busy = false;
+
+    function show(message, error = false) {
+      status.textContent = message;
+      status.classList.toggle('error', error);
+    }
+
+    function updateButtons() {
+      test.disabled = busy;
+      newCompany.disabled = busy;
+      save.disabled = busy || !storageReady || association.hidden || !branch.value;
+      for (const input of [...form.querySelectorAll('input'), branch]) input.disabled = busy;
+    }
+
+    function resetAssociation() {
+      association.hidden = true;
+      branch.replaceChildren();
+      updateButtons();
+    }
+
+    function selectCompany(company) {
+      form.reset();
+      form.elements.rut.value = company?.rut ?? '';
+      form.elements.rut.readOnly = Boolean(company);
+      form.elements.name.value = company?.name ?? '';
+      document.querySelector('#form-title').textContent = company ? 'Editar empresa' : 'Nueva empresa';
+      for (const [field, configured] of [['gdAuthKey', company?.gdConfigured], ['clientId', company?.finConfigured], ['clientSecret', company?.finConfigured]]) {
+        form.elements[field].required = !configured;
+        form.elements[field].placeholder = configured ? 'Deja vacío para conservar el valor guardado' : '';
+      }
+      resetAssociation();
+      show(company?.branch ? `Asociación guardada: ${company.branch.code} · ${company.branch.name}` : '');
+    }
+
+    async function api(data) {
+      const response = await fetch('/api/configuracion', data && {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error);
+      return payload;
+    }
+
+    async function loadCompanies() {
+      const data = await api();
+      storageReady = data.storageReady;
+      listing.replaceChildren();
+      for (const company of data.companies) {
+        const row = document.createElement('li');
+        row.className = 'company';
+        const identity = document.createElement('div');
+        const name = document.createElement('strong');
+        name.textContent = company.name;
+        const description = document.createElement('small');
+        description.textContent = company.branch ? `${company.rut} · ${company.branch.name}` : `${company.rut} · Sin asociación`;
+        identity.append(name, description);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'Editar';
+        button.setAttribute('aria-label', `Editar ${company.name}`);
+        button.addEventListener('click', () => { if (!busy) selectCompany(company); });
+        row.append(identity, button);
+        listing.append(row);
+      }
+      if (!storageReady) show('Puedes probar conexiones. Para guardar, falta conectar el almacenamiento privado.', true);
+      updateButtons();
+      return data.companies;
+    }
+
+    async function run(action) {
+      if (busy || !form.reportValidity()) return;
+      const data = { ...Object.fromEntries(new FormData(form)), action };
+      if (action === 'test') resetAssociation();
+      busy = true;
+      updateButtons();
+      show(action === 'test' ? 'Probando GDExpress y consultando Finnegans…' : 'Verificando y guardando la asociación…');
+      try {
+        const result = await api(data);
+        if (action === 'test') {
+          branch.append(new Option('Selecciona una empresa o sucursal', ''));
+          for (const { code, name } of result.branches) branch.append(new Option(`${code} · ${name}`, code));
+          association.hidden = false;
+          const found = result.gdexpress.total;
+          const gd = found ? `GDExpress encontró ${found} DTE en los últimos 90 días.`
+            : 'GDExpress respondió. No se encontraron DTE para comprobar el RUT en los últimos 90 días.';
+          show(`${gd} Finnegans devolvió ${result.branches.length} opciones.${storageReady ? '' : ' El almacenamiento privado aún no está conectado.'}`);
+        } else {
+          const companies = await loadCompanies();
+          selectCompany(companies.find(company => company.rut === result.rut));
+          show(`Asociación guardada: ${result.branch.code} · ${result.branch.name}. El RUT ya está disponible en Documentos.`);
+        }
+      } catch (error) {
+        show(error.message || 'No se pudo completar la operación.', true);
+      } finally {
+        busy = false;
+        updateButtons();
+      }
+    }
+
+    newCompany.addEventListener('click', () => { selectCompany(); form.elements.rut.focus(); });
+    form.addEventListener('input', event => { if (event.target !== branch && !association.hidden) resetAssociation(); });
+    branch.addEventListener('change', updateButtons);
+    test.addEventListener('click', () => run('test'));
+    form.addEventListener('submit', event => { event.preventDefault(); if (!save.disabled) run('save'); });
+    loadCompanies().catch(error => show(error.message, true));
+  </script>
+</body>
+</html>

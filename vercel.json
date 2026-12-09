@@ -3,9 +3,12 @@
   "outputDirectory": "public",
   "functions": {
     "api/inicio.mjs": { "includeFiles": "index.html" },
-    "api/folios.mjs": { "maxDuration": 60 }
+    "api/folios.mjs": { "maxDuration": 60 },
+    "api/configuracion.mjs": { "maxDuration": 60 },
+    "api/admin.mjs": { "includeFiles": "lib/config-page.html" }
   },
   "rewrites": [
-    { "source": "/", "destination": "/api/inicio" }
+    { "source": "/", "destination": "/api/inicio" },
+    { "source": "/configuracion", "destination": "/api/admin" }
   ]
 }
