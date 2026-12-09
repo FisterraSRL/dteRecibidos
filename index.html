@@ -64,8 +64,11 @@
     .product-tools .error, .product-picker .error { color: #882d23; }
     .product-picker { width: clamp(9rem, 24vw, 20rem); }
     .product-picker summary { color: var(--primary); cursor: pointer; overflow-wrap: anywhere; }
-    .product-picker input, .product-picker select { display: block; width: 100%; background: #fff; color: inherit; border: 1px solid var(--line-strong); border-radius: .25rem; padding: .3rem .45rem; margin-top: .32rem; }
-    .product-picker select { appearance: auto; background-image: none; }
+    .product-picker input { display: block; width: 100%; background: #fff; color: inherit; border: 1px solid var(--line-strong); border-radius: .25rem; padding: .3rem .45rem; margin-top: .32rem; }
+    .product-options { margin: .3rem 0 0; padding: 0; max-height: 14rem; overflow-y: auto; list-style: none; border: 1px solid var(--line); background: #fff; }
+    .product-options button { display: block; width: 100%; padding: .3rem .45rem; color: var(--primary); border: 0; border-radius: 0; background: transparent; text-align: left; overflow-wrap: anywhere; }
+    .product-options button:hover, .product-options button:focus-visible { background: var(--tint); }
+    .product-options small { display: block; color: var(--muted); font-weight: 400; }
     .summary { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; padding: .55rem .4rem; }
     #count { color: var(--muted); font-size: .8125rem; }
     .table-scroll { overflow-x: auto; container-type: inline-size; }
@@ -114,7 +117,23 @@
     .pdf-actions .pdf { border-color: var(--line-strong); text-decoration: none; }
     .pdf-actions .pdf:hover { background: var(--tint); }
     .pdf-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: #eef0f2; }
-    body:has(.pdf-dialog[open]) { overflow: hidden; }
+    body:has(dialog[open]) { overflow: hidden; }
+    .invoice-toolbar { margin-top: .5rem; display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+    .invoice-tools { display: flex; align-items: center; justify-content: flex-end; gap: .35rem; white-space: nowrap; }
+    .invoice-tools input { accent-color: var(--primary); }
+    .invoice-state { font-size: .8125rem; color: var(--muted); }
+    .invoice-state[data-state="error"] { color: #882d23; }
+    .invoice-state[data-state="sent"] { color: #1e6749; }
+    .invoice-dialog { height: auto; overflow: auto; }
+    .invoice-dialog[open] { display: block; }
+    .invoice-review { padding: .8rem; }
+    .invoice-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .5rem; }
+    .invoice-fields label { display: grid; gap: .2rem; padding: 0; white-space: normal; }
+    .invoice-fields input { width: 100%; min-height: 2rem; color: inherit; background: #fff; border: 1px solid var(--line-strong); border-radius: .25rem; padding: .25rem .45rem; }
+    .invoice-review pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0; padding: .55rem; background: #f1f3f5; font-size: .8125rem; }
+    .invoice-review details { margin-top: .5rem; }
+    .invoice-review p { margin-bottom: .5rem; }
+    .invoice-review .error { color: #882d23; }
     [hidden] { display: none !important; }
     @media (max-width: 38rem) {
       .field { flex: 1 1 auto; }
@@ -153,6 +172,10 @@
         <a id="product-settings" href="/configuracion" hidden>Ir a Configuración</a>
         <p id="product-status" role="status"></p>
       </div>
+      <div id="invoice-tools" class="invoice-toolbar" hidden>
+        <button id="send-selected" class="search" type="button" disabled>Enviar a Finnegans</button>
+        <span id="selected-count" class="invoice-state" aria-live="polite">Selecciona los folios preparados.</span>
+      </div>
     </section>
     <section class="results" aria-labelledby="resultTitle">
       <div class="summary">
@@ -166,6 +189,7 @@
             <th scope="col">Proveedor</th><th scope="col" class="amount">Total</th>
             <th scope="col" class="amount" title="Los impuestos adicionales y las retenciones figuran en el detalle cuando constan en el XML.">IVA</th>
             <th scope="col">Documento</th>
+            <th id="invoice-column" scope="col" hidden>Envío a Finnegans</th>
           </tr></thead>
           <tbody id="documents"></tbody>
         </table>
@@ -185,6 +209,39 @@
     <p id="pdf-status" role="status"></p>
     <iframe id="pdf-frame" class="pdf-frame" title="Vista previa del PDF" hidden></iframe>
   </dialog>
+  <dialog id="invoice-dialog" class="pdf-dialog invoice-dialog" aria-labelledby="invoice-title">
+    <header class="pdf-toolbar">
+      <h2 id="invoice-title">Factura de compra</h2>
+      <button id="close-invoice" class="pdf" type="button" autofocus>Cerrar</button>
+    </header>
+    <div class="invoice-review">
+      <p id="invoice-reference" class="invoice-state"></p>
+      <form id="invoice-form">
+        <div class="invoice-fields">
+          <label>Código de proveedor<input name="proveedor" required maxlength="200"></label>
+          <label>Condición de pago<input name="condicionPago" required maxlength="200"></label>
+          <label>Tipo de transacción<input name="subtipo" required maxlength="200"></label>
+          <label>Circuito<input name="workflow" required maxlength="200"></label>
+          <label>Código de moneda<input name="moneda" required maxlength="200"></label>
+          <label>Tipo impositivo<input name="comprobante" required maxlength="200"></label>
+          <label>Número de comprobante<input name="numero" required maxlength="200"></label>
+          <label>Fecha contable<input name="fecha" type="date" required></label>
+          <label id="invoice-tax">Concepto de IVA<input name="iva" maxlength="200"></label>
+          <label>CAE (si aplica)<input name="cae" inputmode="numeric" maxlength="16"></label>
+          <label>Vencimiento del CAE<input name="caeVence" type="date"></label>
+        </div>
+        <button id="prepare-invoice" class="search" type="submit">Preparar JSON</button>
+      </form>
+      <p id="invoice-status" role="status"></p>
+      <details id="invoice-payload" open hidden><summary>JSON de la factura</summary><pre></pre></details>
+      <details id="invoice-response" open hidden><summary>JSON de respuesta de Finnegans</summary><pre></pre></details>
+      <div class="invoice-toolbar">
+        <button id="confirm-invoice" class="search" type="button" hidden>Confirmar envío</button>
+        <button id="verify-invoice" class="search" type="button" hidden>Verificar en Finnegans</button>
+        <button id="next-invoice" class="pdf" type="button" hidden>Siguiente folio</button>
+      </div>
+    </div>
+  </dialog>
   <script>
     const form = document.getElementById('filters');
     const search = document.getElementById('search');
@@ -201,6 +258,28 @@
     let productAccess = Promise.resolve(false);
     let accessVersion = 0;
     let syncing = false;
+    const invoiceTools = document.getElementById('invoice-tools');
+    const invoiceColumn = document.getElementById('invoice-column');
+    const sendSelected = document.getElementById('send-selected');
+    const selectedCount = document.getElementById('selected-count');
+    const invoiceDialog = document.getElementById('invoice-dialog');
+    const invoiceForm = document.getElementById('invoice-form');
+    const invoiceStatus = document.getElementById('invoice-status');
+    const invoicePayload = document.getElementById('invoice-payload');
+    const invoiceResponse = document.getElementById('invoice-response');
+    const confirmInvoice = document.getElementById('confirm-invoice');
+    const verifyInvoice = document.getElementById('verify-invoice');
+    const nextInvoice = document.getElementById('next-invoice');
+    const closeInvoice = document.getElementById('close-invoice');
+    const prepareInvoice = document.getElementById('prepare-invoice');
+    const invoiceTax = document.getElementById('invoice-tax');
+    const invoiceTitle = document.getElementById('invoice-title');
+    const invoiceReference = document.getElementById('invoice-reference');
+    const invoices = new Map();
+    let invoiceQueue = [];
+    let invoiceReview;
+    let invoiceBusy = false;
+    const invoiceStates = { pending: 'Pendiente', sending: 'Enviando', sent: 'Enviado', error: 'Error', unknown: 'Por verificar' };
     const pdfDialog = document.getElementById('pdf-dialog');
     const pdfTitle = document.getElementById('pdf-title');
     const pdfStatus = document.getElementById('pdf-status');
@@ -343,6 +422,186 @@
       return (await request('/api/productos' + query, options)).json();
     }
 
+    async function invoiceApi(input) {
+      return (await request('/api/envios', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+      })).json();
+    }
+
+    function updateInvoiceToolbar() {
+      const count = [...invoices.values()].filter(entry => entry.checkbox.checked).length;
+      sendSelected.disabled = !count;
+      selectedCount.textContent = count ? `${count} ${count === 1 ? 'folio seleccionado' : 'folios seleccionados'}` : 'Selecciona los folios preparados.';
+    }
+
+    function updateInvoiceEntry(entry, result, refresh = true) {
+      if (result) entry.state = result.state;
+      const supported = ['33', '34'].includes(entry.item.tipo);
+      entry.checkbox.disabled = !supported || !entry.ready || !['pending', 'error'].includes(entry.state);
+      if (entry.checkbox.disabled) entry.checkbox.checked = false;
+      entry.control.title = !supported ? 'El envío admite facturas afectas y exentas.'
+        : !entry.ready && ['pending', 'error'].includes(entry.state) ? 'Abre el detalle y asocia un producto activo a cada ítem.' : '';
+      entry.indicator.dataset.state = entry.state;
+      entry.indicator.textContent = invoiceStates[entry.state];
+      entry.history.hidden = entry.state === 'pending';
+      if (refresh) updateInvoiceToolbar();
+    }
+
+    function attachInvoice(row, item, rut) {
+      const control = detailNode('div', '', 'invoice-tools');
+      const checkbox = detailNode('input', '');
+      checkbox.type = 'checkbox';
+      checkbox.setAttribute('aria-label', `Seleccionar folio ${item.folio} para enviar`);
+      checkbox.addEventListener('change', updateInvoiceToolbar);
+      const indicator = detailNode('span', '', 'invoice-state');
+      const history = detailNode('button', 'Ver JSON', 'pdf');
+      history.type = 'button';
+      history.setAttribute('aria-label', `Ver JSON del envío del folio ${item.folio}`);
+      const id = `DTE-${rut}-${item.rutEmisor.toUpperCase()}-${item.tipo}-${item.folio}`;
+      const token = new URL(item.detalle, location.href).searchParams.get('id');
+      const entry = { item, token, control, checkbox, indicator, history, state: 'pending', ready: false };
+      history.addEventListener('click', () => openInvoice(entry, false, []));
+      invoices.set(id, entry);
+      control.append(checkbox, indicator, history);
+      row.insertCell().append(control);
+      updateInvoiceEntry(entry, null, false);
+      return entry;
+    }
+
+    async function loadInvoiceStatuses() {
+      const entries = [...invoices.values()];
+      const anchor = entries[0];
+      if (!anchor) return;
+      for (let offset = 0; offset < entries.length; offset += 150) {
+        try {
+          const result = await invoiceApi({ action: 'statuses', documents: entries.slice(offset, offset + 150).map(entry => entry.token) });
+          if (!anchor.control.isConnected) return;
+          for (const status of result.statuses) {
+            const entry = invoices.get(status.id);
+            if (entry) updateInvoiceEntry(entry, status, false);
+          }
+          updateInvoiceToolbar();
+        } catch (error) {
+          if (anchor.control.isConnected) showStatus(productStatus, error.message, true);
+          return;
+        }
+      }
+    }
+
+    function showInvoiceJson(panel, value) {
+      panel.hidden = value == null;
+      panel.querySelector('pre').textContent = value == null ? '' : JSON.stringify(value, null, 2);
+    }
+
+    function showInvoiceResult(record) {
+      updateInvoiceEntry(invoiceReview.entry, record);
+      showInvoiceJson(invoicePayload, record.payload);
+      showInvoiceJson(invoiceResponse, record.response);
+      invoiceForm.hidden = !invoiceReview.edit || !['pending', 'error'].includes(record.state);
+      verifyInvoice.hidden = record.state !== 'unknown';
+      showStatus(invoiceStatus, [invoiceStates[record.state], record.response?.error || record.response?.message].filter(Boolean).join(' · '), ['error', 'unknown'].includes(record.state));
+    }
+
+    function setInvoiceBusy(busy) {
+      invoiceBusy = busy;
+      for (const control of invoiceForm.elements) control.disabled = busy;
+      for (const button of [closeInvoice, prepareInvoice, confirmInvoice, verifyInvoice, nextInvoice]) button.disabled = busy;
+    }
+
+    async function openInvoice(entry, edit, queue) {
+      invoiceQueue = queue;
+      invoiceReview = { entry, edit };
+      invoiceForm.reset();
+      invoiceForm.hidden = !edit;
+      invoiceForm.elements.numero.value = entry.item.folio;
+      invoiceForm.elements.fecha.value = entry.detail?.emision ?? '';
+      invoiceTax.hidden = !entry.detail?.iva;
+      invoiceForm.elements.iva.required = !invoiceTax.hidden;
+      invoiceTitle.textContent = `Factura de compra · Folio ${entry.item.folio}`;
+      invoiceReference.textContent = `${entry.item.proveedor || 'Proveedor'} · RUT ${entry.item.rutEmisor}`;
+      confirmInvoice.hidden = verifyInvoice.hidden = true;
+      nextInvoice.hidden = !queue.length;
+      showInvoiceJson(invoicePayload, null);
+      showInvoiceJson(invoiceResponse, null);
+      showStatus(invoiceStatus, 'Consultando el estado…');
+      if (!invoiceDialog.open) invoiceDialog.showModal();
+      setInvoiceBusy(true);
+      try {
+        showInvoiceResult(await invoiceApi({ action: 'read', document: entry.token }));
+      } catch (error) {
+        invoiceForm.hidden = true;
+        showStatus(invoiceStatus, error.message, true);
+      } finally {
+        setInvoiceBusy(false);
+      }
+    }
+
+    closeInvoice.addEventListener('click', () => invoiceDialog.close());
+    invoiceDialog.addEventListener('cancel', event => { if (invoiceBusy) event.preventDefault(); });
+    sendSelected.addEventListener('click', () => {
+      const [first, ...queue] = [...invoices.values()].filter(entry => entry.checkbox.checked);
+      if (first) openInvoice(first, true, queue);
+    });
+    nextInvoice.addEventListener('click', () => {
+      const [first, ...queue] = invoiceQueue;
+      if (first) openInvoice(first, true, queue);
+    });
+    invoiceForm.addEventListener('input', () => {
+      if (!invoiceReview.fields) return;
+      invoiceReview.fields = undefined;
+      confirmInvoice.hidden = true;
+      showInvoiceJson(invoicePayload, null);
+      showStatus(invoiceStatus, 'Prepara nuevamente el JSON para revisar los cambios.');
+    });
+    invoiceForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const fields = Object.fromEntries(new FormData(invoiceForm));
+      confirmInvoice.hidden = true;
+      showInvoiceJson(invoicePayload, null);
+      showInvoiceJson(invoiceResponse, null);
+      showStatus(invoiceStatus, 'Preparando la factura…');
+      setInvoiceBusy(true);
+      try {
+        const result = await invoiceApi({ action: 'preview', document: invoiceReview.entry.token, fields });
+        if (result.digest) {
+          Object.assign(invoiceReview, { fields, digest: result.digest });
+          showInvoiceJson(invoicePayload, result.payload);
+          showStatus(invoiceStatus, 'Revisa el JSON antes de confirmar el envío.');
+          confirmInvoice.hidden = false;
+        } else showInvoiceResult(result);
+      } catch (error) {
+        showStatus(invoiceStatus, error.message, true);
+      } finally {
+        setInvoiceBusy(false);
+      }
+    });
+
+    async function runInvoiceAction(action) {
+      const { entry, fields, digest } = invoiceReview;
+      if (action === 'send' && !fields) return;
+      confirmInvoice.hidden = true;
+      showStatus(invoiceStatus, action === 'send' ? 'Enviando a Finnegans…' : 'Verificando en Finnegans…');
+      setInvoiceBusy(true);
+      try {
+        const result = await invoiceApi({ action, document: entry.token, fields, digest });
+        if (action === 'send') entry.checkbox.checked = false;
+        showInvoiceResult(result);
+      } catch (error) {
+        showStatus(invoiceStatus, error.message, true);
+        if (action === 'send') {
+          try {
+            const record = await invoiceApi({ action: 'read', document: entry.token });
+            if (record.state !== 'pending' && record.state !== 'error') showInvoiceResult(record);
+          } catch { /* Conserva el error mostrado y vuelve a consultar al abrir el folio. */ }
+        }
+      } finally {
+        setInvoiceBusy(false);
+      }
+    }
+
+    confirmInvoice.addEventListener('click', () => runInvoiceAction('send'));
+    verifyInvoice.addEventListener('click', () => runInvoiceAction('verify'));
+
     function refreshProductAccess() {
       if (productTools.hidden) return;
       const check = ++accessVersion;
@@ -391,11 +650,11 @@
       }
     });
 
-    function productPicker(line, rut, catalog, saved) {
+    function productPicker(line, rut, catalog, saved, onSaved) {
       const details = detailNode('details', '', 'product-picker');
       const summary = detailNode('summary', '');
       const filter = detailNode('input', '');
-      const select = detailNode('select', '');
+      const options = detailNode('ul', '', 'product-options');
       const state = detailNode('p', '');
       state.setAttribute('role', 'status');
       filter.type = 'search';
@@ -403,8 +662,9 @@
       filter.placeholder = 'Código o descripción';
       const label = line.linea || line.lineKey.split(':')[1];
       filter.setAttribute('aria-label', `Buscar producto para el ítem ${label}`);
-      select.setAttribute('aria-label', `Producto Finnegans del ítem ${label}`);
-      details.append(summary, filter, select, state);
+      options.setAttribute('aria-label', `Coincidencias de productos del ítem ${label}`);
+      options.hidden = true;
+      details.append(summary, filter, options, state);
       let searchController;
       let timer;
       let saving = false;
@@ -420,31 +680,38 @@
         searchController?.abort();
       }
 
+      function addOption(product, suggested = false) {
+        const row = detailNode('li', '');
+        const choice = detailNode('button', product ? `${product.code} · ${product.name}` : 'Quitar asociación');
+        choice.type = 'button';
+        if (product && (product.description || suggested)) {
+          choice.append(detailNode('small', [suggested ? 'Sugerido por el detalle' : '', product.description].filter(Boolean).join(' · ')));
+        }
+        choice.addEventListener('click', () => saveProduct(product?.code ?? null));
+        row.append(choice);
+        options.append(row);
+      }
+
       async function searchCatalog() {
         stopSearch();
         searchController = new AbortController();
         const { signal } = searchController;
-        select.disabled = true;
+        options.hidden = true;
         showStatus(state, 'Buscando productos…');
         try {
-          const result = await productApi({ rut, q: filter.value }, null, signal);
+          const q = filter.value.trim();
+          const result = await productApi({ rut, q, sugerir: [line.nombre, line.descripcion].filter(Boolean).join(' ').slice(0, 600) }, null, signal);
           if (signal.aborted) return;
           const products = result.products ?? [];
-          const options = [new Option('Sin producto', '')];
-          if (saved && !products.some(product => product.code === saved.code)) {
-            options.push(new Option(`${saved.code} · ${saved.name}${saved.active ? '' : ' (inactivo)'}`, saved.code));
-          }
-          for (const product of products) {
-            options.push(new Option([product.code, product.name, product.description].filter(Boolean).join(' · '), product.code));
-          }
-          select.replaceChildren(...options);
-          select.value = saved?.code ?? '';
+          options.replaceChildren();
+          const visible = q ? products : products.slice(0, 8);
+          for (const [index, product] of visible.entries()) addOption(product, !q && index < 3 && product.score > 0);
+          if (saved) addOption(null);
+          options.hidden = !options.children.length;
           showStatus(state, products.length ? (result.more ? 'Acota la búsqueda para ver más coincidencias.' : '')
-            : (filter.value.trim() ? 'No se encontraron productos.' : 'Aún no hay productos activos. Sincroniza el catálogo.'));
+            : (q ? 'No se encontraron productos.' : 'Aún no hay productos activos. Sincroniza el catálogo.'));
         } catch (error) {
           if (!signal.aborted) showStatus(state, error.message, true);
-        } finally {
-          if (!signal.aborted) select.disabled = false;
         }
       }
 
@@ -459,43 +726,63 @@
       });
       filter.addEventListener('input', () => {
         stopSearch();
-        select.disabled = true;
-        timer = setTimeout(searchCatalog, 250);
+        options.hidden = true;
+        timer = setTimeout(searchCatalog, 180);
       });
-      select.addEventListener('change', async () => {
+      filter.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown' && !options.hidden) {
+          event.preventDefault();
+          options.querySelector('button')?.focus();
+        } else if (event.key === 'Escape') {
+          details.open = false;
+          summary.focus();
+        }
+      });
+      async function saveProduct(code) {
+        if (saving) return;
         stopSearch();
         saving = true;
-        filter.disabled = select.disabled = true;
+        filter.disabled = true;
+        options.hidden = true;
         showStatus(state, 'Guardando asociación…');
         try {
           ({ product: saved } = await productApi(null, {
-            action: 'associate', lineToken: line.productToken, catalog, code: select.value || null,
+            action: 'associate', lineToken: line.productToken, catalog, code,
           }));
           showSelection();
+          onSaved(line.lineKey, saved);
+          details.open = false;
+          summary.focus();
           showStatus(state, saved ? 'Asociación guardada.' : 'Asociación eliminada.');
         } catch (error) {
-          select.value = saved?.code ?? '';
           showStatus(state, error.message, true);
         } finally {
           saving = false;
-          filter.disabled = select.disabled = false;
+          filter.disabled = false;
+          options.hidden = !options.children.length;
         }
-      });
+      }
       return details;
     }
 
-    async function addProductColumn(table, lines, item, rut) {
+    async function addProductColumn(table, lines, item, rut, onProducts) {
       if (!table?.isConnected || !lines[0]?.productToken || !await productAccess) return;
       const token = new URL(item.detalle, location.href).searchParams.get('id');
       const result = await productApi({ documento: token });
       if (!table.isConnected || !result.configured) return;
       const associations = new Map(result.associations.map(row => [row.lineKey, row]));
+      function productUpdated(lineKey, product) {
+        if (product) associations.set(lineKey, product);
+        else associations.delete(lineKey);
+        onProducts(lines.every(line => associations.get(line.lineKey)?.active));
+      }
       const header = detailNode('th', 'Producto Finnegans', 'product-heading');
       header.scope = 'col';
       table.tHead.rows[0].append(header);
       for (const [index, line] of lines.entries()) {
-        table.tBodies[0].rows[index].insertCell().append(productPicker(line, rut, result.catalog, associations.get(line.lineKey)));
+        table.tBodies[0].rows[index].insertCell().append(productPicker(line, rut, result.catalog, associations.get(line.lineKey), productUpdated));
       }
+      onProducts(lines.every(line => associations.get(line.lineKey)?.active));
     }
 
     function clearPdf() {
@@ -546,9 +833,11 @@
       }
     }
 
-    function renderDocuments(documents) {
+    async function renderDocuments(documents) {
       const fragment = document.createDocumentFragment();
       const rut = recipient.value;
+      const invoicesEnabled = await productAccess;
+      invoiceColumn.hidden = invoiceTools.hidden = !invoicesEnabled;
       for (const [index, item] of documents.entries()) {
         const row = document.createElement('tr');
         cell(row, item.recepcion.split('-').reverse().join('/'), 'number');
@@ -570,11 +859,13 @@
         cell(row, money(item.total, currency), 'amount');
         const taxCell = cell(row, money(item.iva, currency), 'amount');
 
+        const actionCell = row.insertCell();
+        const invoice = invoicesEnabled ? attachInvoice(row, item, rut) : null;
         const detailRow = detailNode('tr', '', 'detail-row');
         detailRow.hidden = true;
         detailRow.id = `detail-${index}`;
         const detailCell = detailRow.insertCell();
-        detailCell.colSpan = row.cells.length + 1;
+        detailCell.colSpan = row.cells.length;
         const panel = detailNode('div', '', 'detail-panel');
         detailCell.append(panel);
 
@@ -601,7 +892,13 @@
             const data = await response.json();
             const table = renderDetail(panel, data, item, taxCell);
             loaded = true;
-            addProductColumn(table, data.items, item, rut).catch(error => {
+            if (invoice) invoice.detail = data;
+            addProductColumn(table, data.items, item, rut, ready => {
+              if (invoice) {
+                invoice.ready = ready;
+                updateInvoiceEntry(invoice);
+              }
+            }).catch(error => {
               if (panel.isConnected) {
                 const status = detailNode('p', error.message, 'detail-error');
                 status.setAttribute('role', 'status');
@@ -617,14 +914,19 @@
         });
         const actions = detailNode('div', '', 'row-actions');
         actions.append(toggle, button);
-        row.insertCell().append(actions);
+        actionCell.append(actions);
         fragment.append(row, detailRow);
       }
       body.replaceChildren(fragment);
+      updateInvoiceToolbar();
+      if (invoicesEnabled) loadInvoiceStatuses();
     }
 
     function clearResults(text) {
       body.replaceChildren();
+      invoices.clear();
+      invoiceColumn.hidden = invoiceTools.hidden = true;
+      updateInvoiceToolbar();
       count.textContent = '';
       showStatus(message, text);
     }
@@ -661,7 +963,7 @@
       try {
         const response = await request(`/api/folios?${query}`);
         const data = await response.json();
-        renderDocuments(data.documentos);
+        await renderDocuments(data.documentos);
         count.textContent = `${data.total.toLocaleString('es-CL')} ${data.total === 1 ? 'documento' : 'documentos'}`;
         showStatus(message, data.total ? '' : 'No hay documentos recibidos en el período seleccionado.');
       } catch (error) {

@@ -32,8 +32,9 @@ export async function GET(request) {
     });
     if (!query.has('q')) return json({ configured: true });
     const search = query.get('q').trim();
+    const hint = (query.get('sugerir') ?? '').slice(0, 600);
     if (search.length > 150) throw new RequestError(400, 'La búsqueda es demasiado larga.');
-    return json({ configured: true, ...await searchProducts(rut, connection.clientId, search) });
+    return json({ configured: true, ...await searchProducts(rut, connection.clientId, search, hint) });
   } catch (error) {
     return fail(error);
   }

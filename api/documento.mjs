@@ -1,4 +1,4 @@
-import { recoverDetail, recoverPdf, RequestError, validDocument } from '../lib/gdexpress.mjs';
+import { documentLines, recoverDetail, recoverPdf, RequestError, validDocument } from '../lib/gdexpress.mjs';
 import { fail, json, isSameSite, readConfig, reply, seal, unseal } from '../lib/web.mjs';
 import { configForRut, mergeCompanies, readRegistry } from '../lib/company-registry.mjs';
 
@@ -16,13 +16,10 @@ export async function GET(request) {
     const connection = configForRut(config, registry, doc.receptor);
     if (query.get('formato') === 'detalle') {
       const detail = await recoverDetail(connection, doc);
-      const occurrences = new Map();
-      for (const item of detail.items) occurrences.set(item.linea, (occurrences.get(item.linea) ?? 0) + 1);
-      const items = detail.items.map((item, index) => {
-        const lineKey = /^[1-9][0-9]{0,8}$/.test(item.linea) && occurrences.get(item.linea) === 1
-          ? `line:${item.linea}` : `position:${index + 1}`;
-        return { ...item, lineKey, productToken: seal({ ...doc, lineKey }, 'product-line', config) };
-      });
+      const items = documentLines(detail.items).map(item => ({
+        ...item,
+        productToken: seal({ ...doc, lineKey: item.lineKey }, 'product-line', config),
+      }));
       return json({ ...detail, items });
     }
     if (query.get('formato') !== 'pdf') throw new RequestError(400, 'Selecciona un formato válido.');

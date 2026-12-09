@@ -76,4 +76,18 @@ del selector y conservan sus asociaciones anteriores.
 
 En el detalle, cada ítem permite buscar por código, nombre o descripción.
 La selección se guarda por RUT receptor, emisor, tipo de DTE, folio y línea.
-El código de Finnegans queda disponible como futuro `ProductoCodigo`.
+El código de Finnegans se guarda para usarlo como `ProductoCodigo`.
+
+### Envío de facturas de compra
+
+Con sesión de Configuración, abre el detalle y asocia un producto activo a
+cada ítem. Selecciona el folio, pulsa **Enviar a Finnegans** y completa los
+códigos de compra del ERP. **Preparar JSON** permite revisar el comprobante.
+**Confirmar envío** crea la factura en Finnegans.
+
+El portal registra la solicitud y el resultado por folio. Cuando Finnegans
+confirma un envío, el portal impide enviarlo otra vez. Si la respuesta es
+ambigua, **Verificar en Finnegans** consulta la identificación externa.
+La creación está habilitada para DTE 33 y 34 en pesos chilenos cuyos montos
+cuadran con el XML. Ajustes globales, impuestos adicionales y retenciones
+requieren una asignación contable específica.
