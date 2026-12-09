@@ -22,7 +22,9 @@ function value(input, max, label) {
 }
 
 function publicCompanies(config, rows) {
-  const companies = new Map([...config.companies].map(([rut, name]) => [rut, { rut, name, gdConfigured: true, finConfigured: false }]));
+  const companies = new Map([...config.companies].map(([rut, name]) => [rut, {
+    rut, name, gdConfigured: true, gdShared: true, finConfigured: false,
+  }]));
   for (const row of rows) {
     const { rut, name, branch } = row;
     companies.set(rut, { rut, name, branch, gdConfigured: true, finConfigured: true });
