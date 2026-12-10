@@ -83,9 +83,11 @@ Finnegans.
 La selección se guarda por RUT receptor, emisor, tipo de DTE, folio y línea.
 Al abrir el detalle de otro folio con el mismo nombre de ítem, el selector
 muestra un producto activo elegido antes en el catálogo de la empresa. Entre
-las coincidencias, da preferencia al mismo proveedor. La sugerencia se guarda
-como asociación cuando se selecciona. Las relaciones antiguas se incorporan
-a las sugerencias al volver a abrir su detalle.
+las coincidencias, da preferencia al mismo proveedor. Si el ítem no tiene una
+asociación guardada, **Ver JSON** y el envío usan ese producto sugerido. Elegir
+un producto en el selector guarda la asociación y la usa en el próximo envío.
+Las relaciones antiguas se incorporan a las sugerencias al volver a abrir su
+detalle.
 El código de Finnegans se guarda para usarlo como `ProductoCodigo`.
 
 ### Envío de facturas de compra

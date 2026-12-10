@@ -2,7 +2,7 @@ import { configForRut, readRegistry } from '../lib/company-registry.mjs';
 import { createPurchaseInvoice, getFinnegansToken, verifyPurchaseInvoice } from '../lib/finnegans.mjs';
 import { recoverDetail, RequestError, validDocument } from '../lib/gdexpress.mjs';
 import { finishInvoice, invoiceStatuses, invoiceSubmission, reactivateInvoice, recordInvoiceError, reserveInvoice } from '../lib/invoice-submissions.mjs';
-import { catalogScope, listItemProducts } from '../lib/products.mjs';
+import { catalogScope, listItemProducts, resolveItemProducts } from '../lib/products.mjs';
 import { buildPurchaseInvoice, invoiceIdentity } from '../lib/purchase-invoice.mjs';
 import { fail, isSameSite, json, readConfig, readJsonBody, unseal } from '../lib/web.mjs';
 
@@ -22,6 +22,11 @@ function view(row, id, account = row?.account, includeAttempt = false) {
     id, state: stale ? 'unknown' : state, updatedAt,
     ...(row.account === account && { response, ...((state === 'sent' || includeAttempt) && { payload }) }),
   };
+}
+
+async function preparePurchaseInvoice(doc, detail, company, associations) {
+  const products = await resolveItemProducts(doc, company.finnegans.clientId, detail.items, associations);
+  return buildPurchaseInvoice(doc, detail, company, products);
 }
 
 export async function GET(request) {
@@ -50,7 +55,7 @@ export async function GET(request) {
     if (connection) {
       try {
         const associations = await listItemProducts(doc, connection.clientId);
-        return json({ source: 'purchase', payload: buildPurchaseInvoice(doc, detail, company, associations) });
+        return json({ source: 'purchase', payload: await preparePurchaseInvoice(doc, detail, company, associations) });
       } catch (error) {
         if (!(error instanceof RequestError)) throw error;
         reason = error.message;
@@ -117,7 +122,7 @@ export async function POST(request) {
         recoverDetail(configForRut(config, registry, doc.receptor), doc),
         listItemProducts(doc, company.finnegans.clientId),
       ]);
-      payload = buildPurchaseInvoice(doc, detail, company, associations);
+      payload = await preparePurchaseInvoice(doc, detail, company, associations);
       token = await getFinnegansToken(company.finnegans);
     } catch (error) {
       if (!(error instanceof RequestError)) throw error;
