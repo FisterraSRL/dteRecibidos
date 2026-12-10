@@ -174,6 +174,7 @@
         <div class="document-actions" role="group" aria-label="Acciones de documentos">
           <button id="sync-products" class="search" type="button" disabled>Sincronizar productos con Finnegans</button>
           <button id="send-selected" class="search" type="button" disabled hidden>Enviar a Finnegans</button>
+          <button id="send-all" class="search" type="button" title="Enviar los folios habilitados del período consultado" disabled hidden>Enviar todos</button>
           <span id="selected-count" class="invoice-state" aria-live="polite" hidden></span>
         </div>
         <p id="product-status" role="status"></p>
@@ -248,6 +249,7 @@
     const embedded = window.self !== window.top;
     const invoiceColumn = document.getElementById('invoice-column');
     const sendSelected = document.getElementById('send-selected');
+    const sendAll = document.getElementById('send-all');
     const sendStatus = document.getElementById('send-status');
     const selectedCount = document.getElementById('selected-count');
     const invoiceDialog = document.getElementById('invoice-dialog');
@@ -264,6 +266,7 @@
     const invoices = new Map();
     let invoiceReview;
     let sendingInvoices = false;
+    let invoiceStatusesReady = false;
     let invoiceSession = 0;
     const invoiceStates = { pending: 'Pendiente', sending: 'Enviando', sent: 'Enviado', error: 'Error', unknown: 'Por verificar' };
     let productPickerId = 0;
@@ -417,9 +420,12 @@
     }
 
     function updateInvoiceToolbar() {
-      const count = [...invoices.values()].filter(entry => entry.checkbox.checked).length;
-      sendSelected.disabled = sendingInvoices || !count;
-      selectedCount.textContent = count ? `${count} ${count === 1 ? 'folio seleccionado' : 'folios seleccionados'}` : 'Selecciona los folios que quieres enviar.';
+      const available = [...invoices.values()].filter(entry => !entry.checkbox.disabled);
+      const selected = available.filter(entry => entry.checkbox.checked).length;
+      sendSelected.disabled = sendingInvoices || !selected;
+      sendAll.disabled = sendingInvoices || !invoiceStatusesReady || !available.length;
+      sendAll.textContent = invoiceStatusesReady && available.length ? `Enviar todos (${available.length})` : 'Enviar todos';
+      selectedCount.textContent = selected ? `${selected} ${selected === 1 ? 'folio seleccionado' : 'folios seleccionados'}` : 'Selecciona los folios que quieres enviar.';
     }
 
     function updateInvoiceEntry(entry, result, refresh = true) {
@@ -473,6 +479,8 @@
           return;
         }
       }
+      invoiceStatusesReady = true;
+      updateInvoiceToolbar();
     }
 
     function showInvoiceJson(panel, value) {
@@ -559,8 +567,8 @@
       }
     }
 
-    sendSelected.addEventListener('click', async () => {
-      const selected = [...invoices.values()].filter(entry => entry.checkbox.checked && !entry.checkbox.disabled);
+    async function sendInvoices(all) {
+      const selected = [...invoices.values()].filter(entry => !entry.checkbox.disabled && (all || entry.checkbox.checked));
       if (sendingInvoices || !selected.length) return;
       sendingInvoices = true;
       const session = invoiceSession;
@@ -585,7 +593,10 @@
         sendingInvoices = false;
         updateInvoiceToolbar();
       }
-    });
+    }
+
+    sendSelected.addEventListener('click', () => sendInvoices(false));
+    sendAll.addEventListener('click', () => sendInvoices(true));
 
     async function checkInvoice(event) {
       const entry = invoiceReview;
@@ -612,7 +623,7 @@
       const check = ++accessVersion;
       const rut = recipient.value;
       syncAvailable = false;
-      sendSelected.hidden = selectedCount.hidden = true;
+      sendSelected.hidden = sendAll.hidden = selectedCount.hidden = true;
       syncProducts.disabled = true;
       showStatus(productStatus, '');
       productAccess = (async () => {
@@ -620,7 +631,7 @@
           const { configured } = await productApi({ rut });
           if (check !== accessVersion) return false;
           syncAvailable = configured;
-          sendSelected.hidden = selectedCount.hidden = !configured;
+          sendSelected.hidden = sendAll.hidden = selectedCount.hidden = !configured;
           syncProducts.disabled = !configured || syncing;
           if (!configured) showStatus(productStatus, 'Guarda las credenciales de Finnegans para esta empresa.');
           return configured;
@@ -991,6 +1002,7 @@
       openProductPicker?.popup.hidePopover();
       body.replaceChildren();
       invoices.clear();
+      invoiceStatusesReady = false;
       invoiceColumn.hidden = true;
       updateInvoiceToolbar();
       count.textContent = '';

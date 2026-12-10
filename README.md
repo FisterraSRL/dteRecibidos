@@ -90,6 +90,8 @@ un producto activo para cada ítem, marca los folios y pulsa **Enviar a
 Finnegans** en la barra debajo de los filtros. El portal genera y envía
 el JSON desde la misma vista. La contraseña se solicita al entrar en
 **Configuración**.
+**Enviar todos** procesa los folios habilitados del período consultado
+y muestra el resultado de cada uno.
 
 La sucursal se toma de la configuración del RUT receptor. Como código de
 proveedor se usa el RUT emisor con su dígito verificador, sin puntos,
