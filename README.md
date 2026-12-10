@@ -90,8 +90,9 @@ Finnegans** en la barra debajo de los filtros. El portal genera y envía
 el JSON desde la misma vista. La contraseña se solicita al entrar en
 **Configuración**.
 
-La sucursal se toma de la configuración del RUT receptor y el proveedor
-del RUT emisor. La fecha de emisión del DTE se usa como fecha contable y
+La sucursal se toma de la configuración del RUT receptor. Como código de
+proveedor se usa el RUT emisor con su dígito verificador, sin puntos,
+espacios ni guion. La fecha de emisión del DTE se usa como fecha contable y
 fecha de comprobante, y el folio se usa como número de comprobante.
 El JSON usa `30D`, `OPER`, `FCCLP-GIRO`, `COMPRASCL` y `PES`.
 Incluye `Conceptos: []` y omite `Nombre`.
