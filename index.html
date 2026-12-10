@@ -686,12 +686,11 @@
           if (check !== accessVersion) return false;
           syncAvailable = configured;
           invoiceTools.hidden = !configured;
-          const canEdit = configured && authenticated && !embedded;
+          const canReviewInvoices = configured && authenticated && !embedded;
           syncProducts.disabled = !configured || syncing;
-          productSettings.hidden = canEdit;
+          productSettings.hidden = configured;
           if (!configured) showStatus(productStatus, 'Guarda las credenciales de Finnegans para esta empresa.');
-          else if (!canEdit && !embedded) showStatus(productStatus, 'Inicia sesión para editar productos o confirmar envíos.');
-          return canEdit;
+          return canReviewInvoices;
         } catch (error) {
           if (check === accessVersion) {
             productSettings.hidden = error.status !== 401;
@@ -764,7 +763,7 @@
     window.visualViewport?.addEventListener('resize', positionProductPicker);
     window.visualViewport?.addEventListener('scroll', positionProductPicker);
 
-    function productPicker(line, rut, catalog, saved, onSaved) {
+    function productPicker(line, token, catalog, saved, onSaved) {
       const picker = detailNode('div', '', 'product-picker');
       const trigger = detailNode('button', '', 'product-trigger');
       const popup = detailNode('div', '', 'product-popover');
@@ -825,7 +824,7 @@
         showStatus(state, 'Buscando productos…');
         try {
           const q = filter.value.trim();
-          const result = await productApi({ rut, q, sugerir: [line.nombre, line.descripcion].filter(Boolean).join(' ').slice(0, 600) }, null, signal);
+          const result = await productApi({ documento: token, q, sugerir: [line.nombre, line.descripcion].filter(Boolean).join(' ').slice(0, 600) }, null, signal);
           if (signal.aborted) return;
           const products = result.products ?? [];
           options.replaceChildren();
@@ -890,8 +889,8 @@
       return picker;
     }
 
-    async function addProductColumn(table, lines, item, rut, onProducts) {
-      if (!table?.isConnected || !lines[0]?.productToken || !await productAccess) return;
+    async function addProductColumn(table, lines, item, onProducts) {
+      if (!table?.isConnected || !lines[0]?.productToken) return;
       const token = new URL(item.detalle, location.href).searchParams.get('id');
       const result = await productApi({ documento: token });
       if (!table.isConnected || !result.configured) return;
@@ -905,7 +904,7 @@
       header.scope = 'col';
       table.tHead.rows[0].append(header);
       for (const [index, line] of lines.entries()) {
-        table.tBodies[0].rows[index].insertCell().append(productPicker(line, rut, result.catalog, associations.get(line.lineKey), productUpdated));
+        table.tBodies[0].rows[index].insertCell().append(productPicker(line, token, result.catalog, associations.get(line.lineKey), productUpdated));
       }
       onProducts(lines.every(line => associations.get(line.lineKey)?.active));
     }
@@ -961,7 +960,7 @@
     async function renderDocuments(documents) {
       const fragment = document.createDocumentFragment();
       const rut = recipient.value;
-      const canEditProducts = await productAccess;
+      const canReviewInvoices = await productAccess;
       const invoicesEnabled = syncAvailable;
       invoiceColumn.hidden = !invoicesEnabled;
       for (const [index, item] of documents.entries()) {
@@ -1022,8 +1021,8 @@
         }
         async function loadProducts() {
           const { data, table } = await loadDetail();
-          if (!invoice || !await productAccess) return;
-          productRequest ??= addProductColumn(table, data.items, item, rut, ready => {
+          if (!invoice) return;
+          productRequest ??= addProductColumn(table, data.items, item, ready => {
             invoice.ready = ready;
           }).catch(error => {
             productRequest = undefined;
@@ -1055,7 +1054,7 @@
       }
       body.replaceChildren(fragment);
       updateInvoiceToolbar();
-      if (canEditProducts) loadInvoiceStatuses();
+      if (canReviewInvoices) loadInvoiceStatuses();
       if (resumedInvoices) {
         const selected = [...invoices.values()].filter(entry => resumedInvoices.has(entry.id) && !entry.checkbox.disabled);
         resumedInvoices = undefined;

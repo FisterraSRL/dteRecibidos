@@ -76,8 +76,9 @@ guardadas. Si se repite una sincronización sin sesión durante el minuto
 siguiente, el portal muestra el resultado reciente.
 Los inactivos salen del selector y conservan sus asociaciones anteriores.
 
-Con sesión de Configuración, cada ítem del detalle permite buscar por código,
-nombre o descripción.
+Si la empresa tiene credenciales guardadas, cada ítem del detalle permite
+buscar por código, nombre o descripción desde Documentos, incluso dentro de
+Finnegans.
 La selección se guarda por RUT receptor, emisor, tipo de DTE, folio y línea.
 El código de Finnegans se guarda para usarlo como `ProductoCodigo`.
 

@@ -2,7 +2,7 @@ import { mergeCompanies, readRegistry } from '../lib/company-registry.mjs';
 import { getFinnegansToken } from '../lib/finnegans.mjs';
 import { RequestError, validDocument } from '../lib/gdexpress.mjs';
 import { associateItem, catalogScope, listItemProducts, searchProducts, syncProducts, syncPublicProducts } from '../lib/products.mjs';
-import { fail, hasSession, isSameSite, json, protectConfiguration, readAccess, readConfig, readJsonBody, unseal } from '../lib/web.mjs';
+import { fail, hasSession, isSameSite, json, readAccess, readConfig, readJsonBody, unseal } from '../lib/web.mjs';
 
 function checkOrigin(request) {
   if (!isSameSite(request)) throw new RequestError(403, 'Abre el buscador desde su dirección habitual.');
@@ -34,15 +34,15 @@ async function companyConnection(config, rut) {
 export async function GET(request) {
   try {
     const query = new URL(request.url).searchParams;
-    const catalogRequest = query.has('documento') || query.has('q');
     checkOrigin(request);
-    const config = catalogRequest ? protectConfiguration(request) : readConfig();
+    const config = readConfig();
     const doc = query.has('documento') ? verifiedDocument(query.get('documento'), 'document', config) : null;
+    if (query.has('q') && !doc) throw new RequestError(400, 'Abre el detalle del folio para buscar productos.');
     const rut = doc?.receptor ?? query.get('rut');
     const connection = await companyConnection(config, rut);
-    if (!catalogRequest) return json({ configured: Boolean(connection), authenticated: signedIn(request) });
+    if (!doc) return json({ configured: Boolean(connection), authenticated: signedIn(request) });
     if (!connection) return json({ configured: false });
-    if (doc) return json({
+    if (!query.has('q')) return json({
       configured: true,
       catalog: catalogScope(connection.clientId),
       associations: await listItemProducts(doc, connection.clientId),
@@ -62,7 +62,7 @@ export async function POST(request) {
     const input = await readJsonBody(request, 4096);
     if (!['sync', 'associate'].includes(input.action)) throw new RequestError(400, 'Acción de productos inválida.');
     const manualSync = input.action === 'sync';
-    const config = manualSync ? readConfig() : protectConfiguration(request);
+    const config = readConfig();
     const doc = manualSync ? null : verifiedDocument(input.lineToken, 'product-line', config);
     const rut = doc?.receptor ?? input.rut;
     const connection = await companyConnection(config, rut);
