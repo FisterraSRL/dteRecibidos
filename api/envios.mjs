@@ -1,7 +1,7 @@
 import { configForRut, readRegistry } from '../lib/company-registry.mjs';
 import { createPurchaseInvoice, getFinnegansToken, verifyPurchaseInvoice } from '../lib/finnegans.mjs';
 import { recoverDetail, RequestError, validDocument } from '../lib/gdexpress.mjs';
-import { finishInvoice, invoiceStatuses, invoiceSubmission, recordInvoiceError, reserveInvoice } from '../lib/invoice-submissions.mjs';
+import { finishInvoice, invoiceStatuses, invoiceSubmission, reactivateInvoice, recordInvoiceError, reserveInvoice } from '../lib/invoice-submissions.mjs';
 import { catalogScope, listItemProducts } from '../lib/products.mjs';
 import { buildPurchaseInvoice, invoiceIdentity } from '../lib/purchase-invoice.mjs';
 import { fail, isSameSite, json, readConfig, readJsonBody, unseal } from '../lib/web.mjs';
@@ -77,7 +77,7 @@ export async function POST(request) {
       if (!ids.length) return json({ statuses: [] });
       return json({ statuses: (await invoiceStatuses(ids)).map(row => view(row, row.id)) });
     }
-    if (!['read', 'submit', 'verify'].includes(input.action)) throw new RequestError(400, 'Acción de envío inválida.');
+    if (!['read', 'submit', 'verify', 'reactivate'].includes(input.action)) throw new RequestError(400, 'Acción de envío inválida.');
     const doc = readDocument(input.document, config);
     const id = invoiceIdentity(doc);
     const registry = await readRegistry();
@@ -87,6 +87,18 @@ export async function POST(request) {
     const record = await invoiceSubmission(id);
     const current = view(record, id, account);
     if (input.action === 'read') return json(current);
+    if (input.action === 'reactivate') {
+      if (current.state !== 'sent') return json(current);
+      if (input.confirmedAbsent !== true) throw new RequestError(400, 'Confirma que revisaste el folio en Finnegans antes de reactivarlo.');
+      if (record.account !== account) throw new RequestError(409, 'Usa la cuenta de Finnegans con la que se envió el folio para reactivarlo.');
+      const token = await getFinnegansToken(company.finnegans);
+      const { found } = await verifyPurchaseInvoice(token, id);
+      if (found) throw new RequestError(409, 'La factura sigue registrada en Finnegans. El folio permanece enviado.');
+      const reactivated = await reactivateInvoice(id, record.attempt, account, {
+        message: 'Finnegans no encontró la factura. Ya puedes seleccionar el folio y volver a enviarlo.',
+      });
+      return json(view(reactivated ?? await invoiceSubmission(id), id, account));
+    }
     if (input.action === 'verify') {
       if (current.state !== 'unknown') return json(current);
       if (record.account !== account) throw new RequestError(409, 'Verifica el folio con la cuenta de Finnegans que se usó para enviarlo.');
@@ -101,7 +113,7 @@ export async function POST(request) {
       });
       return json(view(finished ?? await invoiceSubmission(id), id, account));
     }
-    if (record && record.state !== 'error') return json(current);
+    if (current.state !== 'pending' && current.state !== 'error') return json(current);
     let payload = null;
     let token;
     try {

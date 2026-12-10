@@ -107,8 +107,11 @@ no se pudo armar la factura de compra. Esta consulta no ejecuta un envío.
 Los estados y errores siguen disponibles en la columna de envío.
 
 El portal registra la solicitud y el resultado por folio. Cuando Finnegans
-confirma un envío, el portal impide enviarlo otra vez. Si la respuesta es
-ambigua, **Verificar en Finnegans** consulta la identificación externa.
+confirma un envío, el folio queda marcado como **Enviado**. Desde **Ver envío**,
+**Reactivar envío** permite volver a seleccionar el folio después de comprobar
+en Finnegans que la factura ya no está registrada. El portal también consulta
+la identificación externa antes de reactivar. Si la respuesta de un envío
+es ambigua, esa misma consulta está disponible en **Verificar en Finnegans**.
 Si la API confirma que esa factura no existe, el folio queda habilitado
 para otro intento con el JSON vigente.
 La creación está habilitada para DTE 33 y 34 en pesos chilenos cuyos montos
