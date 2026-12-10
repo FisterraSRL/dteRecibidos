@@ -175,7 +175,6 @@
         <div class="document-actions" role="group" aria-label="Acciones de documentos">
           <button id="sync-products" class="search" type="button" disabled>Sincronizar productos con Finnegans</button>
           <button id="send-selected" class="search" type="button" disabled hidden>Enviar a Finnegans</button>
-          <button id="send-all" class="search" type="button" title="Enviar los folios habilitados del período consultado" disabled hidden>Enviar todos</button>
           <span id="selected-count" class="invoice-state" aria-live="polite" hidden></span>
         </div>
         <p id="product-status" role="status"></p>
@@ -190,7 +189,9 @@
       <div id="grid" class="table-scroll" role="region" aria-label="Grilla de documentos recibidos" tabindex="0">
         <table aria-labelledby="resultTitle">
           <thead><tr>
-            <th id="invoice-selection-column" class="invoice-selection" scope="col" aria-label="Seleccionar folio" hidden></th>
+            <th id="invoice-selection-column" class="invoice-selection" scope="col" aria-label="Selección" hidden>
+              <input id="select-all-invoices" type="checkbox" aria-label="Seleccionar o deseleccionar todos los folios habilitados" disabled>
+            </th>
             <th scope="col">Recepción</th><th scope="col">Folio</th><th scope="col">Tipo de DTE</th>
             <th scope="col">Proveedor</th><th scope="col" class="amount">Total</th>
             <th scope="col" class="amount" title="Los impuestos adicionales y las retenciones figuran en el detalle cuando constan en el XML.">IVA</th>
@@ -252,7 +253,7 @@
     const invoiceColumn = document.getElementById('invoice-column');
     const invoiceSelectionColumn = document.getElementById('invoice-selection-column');
     const sendSelected = document.getElementById('send-selected');
-    const sendAll = document.getElementById('send-all');
+    const selectAllInvoices = document.getElementById('select-all-invoices');
     const sendStatus = document.getElementById('send-status');
     const selectedCount = document.getElementById('selected-count');
     const invoiceDialog = document.getElementById('invoice-dialog');
@@ -422,12 +423,17 @@
       })).json();
     }
 
+    function selectableInvoices() {
+      return [...invoices.values()].filter(entry => !entry.checkbox.disabled);
+    }
+
     function updateInvoiceToolbar() {
-      const available = [...invoices.values()].filter(entry => !entry.checkbox.disabled);
+      const available = selectableInvoices();
       const selected = available.filter(entry => entry.checkbox.checked).length;
       sendSelected.disabled = sendingInvoices || !selected;
-      sendAll.disabled = sendingInvoices || !invoiceStatusesReady || !available.length;
-      sendAll.textContent = invoiceStatusesReady && available.length ? `Enviar todos (${available.length})` : 'Enviar todos';
+      selectAllInvoices.disabled = sendingInvoices || !invoiceStatusesReady || !available.length;
+      selectAllInvoices.checked = selected > 0 && selected === available.length;
+      selectAllInvoices.indeterminate = selected > 0 && selected < available.length;
       selectedCount.textContent = selected ? `${selected} ${selected === 1 ? 'folio seleccionado' : 'folios seleccionados'}` : 'Selecciona los folios que quieres enviar.';
     }
 
@@ -573,8 +579,8 @@
       }
     }
 
-    async function sendInvoices(all) {
-      const selected = [...invoices.values()].filter(entry => !entry.checkbox.disabled && (all || entry.checkbox.checked));
+    async function sendInvoices() {
+      const selected = selectableInvoices().filter(entry => entry.checkbox.checked);
       if (sendingInvoices || !selected.length) return;
       sendingInvoices = true;
       const session = invoiceSession;
@@ -601,8 +607,11 @@
       }
     }
 
-    sendSelected.addEventListener('click', () => sendInvoices(false));
-    sendAll.addEventListener('click', () => sendInvoices(true));
+    sendSelected.addEventListener('click', sendInvoices);
+    selectAllInvoices.addEventListener('change', () => {
+      for (const entry of selectableInvoices()) entry.checkbox.checked = selectAllInvoices.checked;
+      updateInvoiceToolbar();
+    });
 
     async function checkInvoice(event) {
       const entry = invoiceReview;
@@ -629,7 +638,7 @@
       const check = ++accessVersion;
       const rut = recipient.value;
       syncAvailable = false;
-      sendSelected.hidden = sendAll.hidden = selectedCount.hidden = true;
+      sendSelected.hidden = selectedCount.hidden = true;
       syncProducts.disabled = true;
       showStatus(productStatus, '');
       productAccess = (async () => {
@@ -637,7 +646,7 @@
           const { configured } = await productApi({ rut });
           if (check !== accessVersion) return false;
           syncAvailable = configured;
-          sendSelected.hidden = sendAll.hidden = selectedCount.hidden = !configured;
+          sendSelected.hidden = selectedCount.hidden = !configured;
           syncProducts.disabled = !configured || syncing;
           if (!configured) showStatus(productStatus, 'Guarda las credenciales de Finnegans para esta empresa.');
           return configured;
