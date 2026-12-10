@@ -94,7 +94,7 @@ La sucursal se toma de la configuración del RUT receptor. Como código de
 proveedor se usa el RUT emisor con su dígito verificador, sin puntos,
 espacios ni guion. La fecha de emisión del DTE se usa como fecha contable y
 fecha de comprobante, y el folio se usa como número de comprobante.
-El JSON usa `30D`, `OPER`, `FCCLP-GIRO`, `COMPRASCL` y `PES`.
+El JSON usa `30`, `OPER`, `FCCLP-GIRO`, `COMPRASCL` y `PES`.
 Incluye `Conceptos: []` y omite `Nombre`.
 Cada folio ofrece **Ver JSON**. El enlace muestra el JSON del envío confirmado,
 genera el de factura de compra con los datos vigentes cuando está listo para
