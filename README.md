@@ -104,6 +104,8 @@ Los estados y errores siguen disponibles en la columna de envío.
 El portal registra la solicitud y el resultado por folio. Cuando Finnegans
 confirma un envío, el portal impide enviarlo otra vez. Si la respuesta es
 ambigua, **Verificar en Finnegans** consulta la identificación externa.
+Si la API confirma que esa factura no existe, el folio queda habilitado
+para otro intento con el JSON vigente.
 La creación está habilitada para DTE 33 y 34 en pesos chilenos cuyos montos
 cuadran con el XML. Ajustes globales, impuestos adicionales y retenciones
 requieren una asignación contable específica.

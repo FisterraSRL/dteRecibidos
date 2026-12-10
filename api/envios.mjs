@@ -6,6 +6,8 @@ import { catalogScope, listItemProducts } from '../lib/products.mjs';
 import { buildPurchaseInvoice, invoiceIdentity } from '../lib/purchase-invoice.mjs';
 import { fail, isSameSite, json, readConfig, readJsonBody, unseal } from '../lib/web.mjs';
 
+const verificationDelay = 90000;
+
 function readDocument(token, config) {
   const doc = unseal(token, 'document', config);
   if (!validDocument(doc)) throw new RequestError(404, 'El folio ya no está disponible. Vuelve a buscar el período.');
@@ -15,7 +17,7 @@ function readDocument(token, config) {
 function view(row, id, account = row?.account, includeAttempt = false) {
   if (!row) return { state: 'pending', id };
   const { state, payload, response, updatedAt } = row;
-  const stale = state === 'sending' && Date.now() - new Date(updatedAt).valueOf() > 90000;
+  const stale = state === 'sending' && Date.now() - new Date(updatedAt).valueOf() > verificationDelay;
   return {
     id, state: stale ? 'unknown' : state, updatedAt,
     ...(row.account === account && { response, ...((state === 'sent' || includeAttempt) && { payload }) }),
@@ -89,8 +91,14 @@ export async function POST(request) {
       if (current.state !== 'unknown') return json(current);
       if (record.account !== account) throw new RequestError(409, 'Verifica el folio con la cuenta de Finnegans que se usó para enviarlo.');
       const token = await getFinnegansToken(company.finnegans);
-      const response = await verifyPurchaseInvoice(token, id);
-      const finished = await finishInvoice(id, record.attempt, 'sent', response);
+      const { found, ...response } = await verifyPurchaseInvoice(token, id);
+      if (!found && Date.now() - new Date(record.updatedAt).valueOf() <= verificationDelay) {
+        throw new RequestError(409, 'Finnegans aún no encuentra la factura. Vuelve a verificar en un momento.');
+      }
+      const finished = await finishInvoice(id, record.attempt, found ? 'sent' : 'error', found ? response : {
+        httpStatus: 404,
+        message: 'Finnegans no encontró la factura por su identificación externa. El folio quedó habilitado para un nuevo envío.',
+      });
       return json(view(finished ?? await invoiceSubmission(id), id, account));
     }
     if (record && record.state !== 'error') return json(current);
