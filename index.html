@@ -220,12 +220,15 @@
     <div class="invoice-review">
       <p id="invoice-reference" class="invoice-state"></p>
       <p id="invoice-status" role="status"></p>
-      <details id="invoice-payload" open hidden><summary>JSON de la factura</summary><pre></pre></details>
+      <details id="invoice-payload" open hidden><summary>JSON del intento registrado</summary><pre></pre></details>
       <details id="invoice-response" open hidden><summary>Detalle del resultado</summary><pre></pre></details>
       <div class="invoice-toolbar">
+        <button id="preview-current" class="pdf" type="button">Ver JSON actual</button>
         <button id="assign-invoice" class="search" type="button" hidden>Ver ítems</button>
         <button id="verify-invoice" class="search" type="button" hidden>Verificar en Finnegans</button>
       </div>
+      <p id="preview-status" role="status"></p>
+      <details id="current-invoice-payload" open hidden><summary>JSON generado actualmente</summary><pre></pre></details>
     </div>
   </dialog>
   <script>
@@ -254,6 +257,9 @@
     const invoiceStatus = document.getElementById('invoice-status');
     const invoicePayload = document.getElementById('invoice-payload');
     const invoiceResponse = document.getElementById('invoice-response');
+    const previewCurrent = document.getElementById('preview-current');
+    const previewStatus = document.getElementById('preview-status');
+    const currentInvoicePayload = document.getElementById('current-invoice-payload');
     const verifyInvoice = document.getElementById('verify-invoice');
     const closeInvoice = document.getElementById('close-invoice');
     const invoiceTitle = document.getElementById('invoice-title');
@@ -494,6 +500,8 @@
       verifyInvoice.disabled = false;
       showInvoiceJson(invoicePayload, null);
       showInvoiceJson(invoiceResponse, null);
+      showInvoiceJson(currentInvoicePayload, null);
+      showStatus(previewStatus, '');
       showStatus(invoiceStatus, 'Consultando el estado…');
       if (!invoiceDialog.open) invoiceDialog.showModal();
       try {
@@ -505,6 +513,23 @@
     }
 
     closeInvoice.addEventListener('click', () => invoiceDialog.close());
+    previewCurrent.addEventListener('click', async () => {
+      const entry = invoiceReview;
+      previewCurrent.disabled = true;
+      showInvoiceJson(currentInvoicePayload, null);
+      showStatus(previewStatus, 'Generando el JSON actual…');
+      try {
+        const { payload } = await invoiceApi({ action: 'preview', document: entry.token });
+        if (invoiceReview === entry && invoiceDialog.open) {
+          showInvoiceJson(currentInvoicePayload, payload);
+          showStatus(previewStatus, '');
+        }
+      } catch (error) {
+        if (invoiceReview === entry && invoiceDialog.open) showStatus(previewStatus, error.message, true);
+      } finally {
+        previewCurrent.disabled = false;
+      }
+    });
     assignInvoice.addEventListener('click', () => {
       invoiceDialog.close();
       invoiceReview.showDetails();

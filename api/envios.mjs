@@ -52,7 +52,7 @@ export async function POST(request) {
       const finished = await finishInvoice(id, record.attempt, 'sent', response);
       return json(view(finished ?? await invoiceSubmission(id), id, account));
     }
-    if (record && record.state !== 'error') return json(current);
+    if (input.action === 'submit' && record && record.state !== 'error') return json(current);
     let payload = null;
     let token;
     try {
@@ -61,7 +61,7 @@ export async function POST(request) {
         listItemProducts(doc, company.finnegans.clientId),
       ]);
       payload = buildPurchaseInvoice(doc, detail, company, associations);
-      if (input.action === 'preview') return json({ ...current, payload });
+      if (input.action === 'preview') return json({ id, state: current.state, payload });
       token = await getFinnegansToken(company.finnegans);
     } catch (error) {
       if (input.action !== 'submit' || !(error instanceof RequestError)) throw error;
