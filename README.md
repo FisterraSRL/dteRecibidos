@@ -46,9 +46,12 @@ Configuración y su API. La AuthKey se usa en el servidor.
 En **Configuración** se puede dar de alta un RUT receptor con su AuthKey de
 GDExpress y el Client ID y Client Secret de Finnegans. La prueba consulta los
 últimos 90 días en GDExpress y carga `empresaSucursal/list` en Finnegans.
-Al guardar se valida el código de la sucursal contra ese catálogo. Para una
-empresa existente, dejar las credenciales vacías conserva las ya configuradas.
-El RUT guardado queda disponible en **Documentos**.
+También consulta los catálogos de workflow, condición de pago y tipo de
+documento. Cuando Finnegans no ofrece un catálogo, se puede ingresar un
+código conocido del maestro. Al guardar se valida la sucursal y se comprueba
+que los códigos seleccionados figuren en los catálogos disponibles.
+Los códigos se guardan por RUT. En una empresa existente, dejar las
+credenciales vacías conserva las ya configuradas.
 
 Para habilitar el guardado, conecta una base PostgreSQL de Neon al proyecto
 de Vercel en **Production**, con el prefijo `DTE_DATABASE`. La integración
@@ -94,7 +97,10 @@ La sucursal se toma de la configuración del RUT receptor. Como código de
 proveedor se usa el RUT emisor con su dígito verificador, sin puntos,
 espacios ni guion. La fecha de emisión del DTE se usa como fecha contable y
 fecha de comprobante, y el folio se usa como número de comprobante.
-El JSON usa `30`, `OPER`, `FCCLP-GIRO`, `COMPRASCL` y `PES`.
+El JSON usa los códigos de condición de pago, tipo de documento y workflow
+guardados para ese RUT. Las empresas aún sin esta configuración usan
+`30`, `FCCLP-GIRO` y `COMPRASCL`. El tipo de transacción es `OPER`
+y la moneda es `PES`.
 Incluye `Conceptos: []` y omite `Nombre`.
 Cada folio ofrece **Ver JSON**. El enlace muestra el JSON del envío confirmado,
 genera el de factura de compra con los datos vigentes cuando está listo para

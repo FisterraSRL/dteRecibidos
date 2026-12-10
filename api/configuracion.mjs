@@ -1,7 +1,8 @@
 import { readRegistry, registryAvailable, requireRegistry, saveRegistry } from '../lib/company-registry.mjs';
-import { getFinnegansToken, listBranches } from '../lib/finnegans.mjs';
+import { getFinnegansToken, listBranches, listPurchaseOptions } from '../lib/finnegans.mjs';
 import { RequestError, testRecipient } from '../lib/gdexpress.mjs';
 import { syncProducts } from '../lib/products.mjs';
+import { purchaseDefaults } from '../lib/purchase-invoice.mjs';
 import { fail, json, protectConfiguration, readJsonBody } from '../lib/web.mjs';
 
 function validRut(value) {
@@ -27,8 +28,8 @@ function publicCompanies(config, rows) {
     rut, name, gdConfigured: true, gdShared: true, finConfigured: false,
   }]));
   for (const row of rows) {
-    const { rut, name, branch } = row;
-    companies.set(rut, { rut, name, branch, gdConfigured: true, finConfigured: true });
+    const { rut, name, branch, purchaseSettings } = row;
+    companies.set(rut, { rut, name, branch, purchaseSettings: { ...purchaseDefaults, ...purchaseSettings }, gdConfigured: true, finConfigured: true });
   }
   return [...companies.values()];
 }
@@ -75,20 +76,38 @@ export async function POST(request) {
       getFinnegansToken(finnegans),
     ]);
     if (input.action === 'test') {
-      const [branches, catalog] = await Promise.all([
+      const [branches, purchaseOptions, catalog] = await Promise.all([
         listBranches(token),
+        listPurchaseOptions(token),
         syncProducts(rut, finnegans.clientId, token).then(
           products => ({ products }),
           error => ({ productsError: error instanceof RequestError ? error.message : 'No se pudo sincronizar el catálogo.' }),
         ),
       ]);
-      return json({ rut, gdexpress, branches, ...catalog });
+      return json({
+        rut, gdexpress, branches, purchaseOptions, ...catalog,
+        branchCode: previous?.branch?.code,
+        purchaseSettings: { ...purchaseDefaults, ...previous?.purchaseSettings },
+        purchaseDefaults,
+      });
     }
-    const branches = await listBranches(token);
+    const [branches, purchaseOptions] = await Promise.all([listBranches(token), listPurchaseOptions(token)]);
     const branch = branches.find(({ code }) => code === input.branchCode);
     if (!branch) throw new RequestError(400, 'Selecciona una empresa o sucursal devuelta por Finnegans.');
-    await saveRegistry(registry, { rut, name, gdAuthKey, finnegans, branch });
-    return json({ rut, name, branch });
+    const purchaseSettings = Object.fromEntries([
+      ['workflowCode', 'workflow'],
+      ['paymentCode', 'condición de pago'],
+      ['documentTypeCode', 'tipo de documento'],
+    ].map(([field, label]) => {
+      const code = value(input[field], 200, label);
+      const { options, message } = purchaseOptions[field];
+      if (!message && !options.some(option => option.code === code)) {
+        throw new RequestError(400, `Selecciona un código activo de ${label} devuelto por Finnegans.`);
+      }
+      return [field, code];
+    }));
+    await saveRegistry(registry, { rut, name, gdAuthKey, finnegans, branch, purchaseSettings });
+    return json({ rut, name, branch, purchaseSettings });
   } catch (error) {
     return fail(error);
   }
