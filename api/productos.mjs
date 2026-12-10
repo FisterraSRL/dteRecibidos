@@ -1,8 +1,22 @@
 import { mergeCompanies, readRegistry } from '../lib/company-registry.mjs';
 import { getFinnegansToken } from '../lib/finnegans.mjs';
 import { RequestError, validDocument } from '../lib/gdexpress.mjs';
-import { associateItem, catalogScope, listItemProducts, searchProducts, syncProducts } from '../lib/products.mjs';
-import { fail, json, protectConfiguration, readJsonBody, unseal } from '../lib/web.mjs';
+import { associateItem, catalogScope, listItemProducts, reservePublicSync, searchProducts, syncProducts } from '../lib/products.mjs';
+import { fail, hasSession, isSameSite, json, protectConfiguration, readAccess, readConfig, readJsonBody, unseal } from '../lib/web.mjs';
+
+function checkOrigin(request) {
+  if (!isSameSite(request)) throw new RequestError(403, 'Abre el buscador desde su dirección habitual.');
+}
+
+function signedIn(request) {
+  if (!request.headers.has('Cookie')) return false;
+  try {
+    return hasSession(request, readAccess());
+  } catch (error) {
+    if (error instanceof RequestError && error.status === 503) return false;
+    throw error;
+  }
+}
 
 function verifiedDocument(token, scope, config) {
   const doc = unseal(token, scope, config);
@@ -19,18 +33,20 @@ async function companyConnection(config, rut) {
 
 export async function GET(request) {
   try {
-    const config = protectConfiguration(request);
     const query = new URL(request.url).searchParams;
+    const catalogRequest = query.has('documento') || query.has('q');
+    checkOrigin(request);
+    const config = catalogRequest ? protectConfiguration(request) : readConfig();
     const doc = query.has('documento') ? verifiedDocument(query.get('documento'), 'document', config) : null;
     const rut = doc?.receptor ?? query.get('rut');
     const connection = await companyConnection(config, rut);
+    if (!catalogRequest) return json({ configured: Boolean(connection), authenticated: signedIn(request) });
     if (!connection) return json({ configured: false });
     if (doc) return json({
       configured: true,
       catalog: catalogScope(connection.clientId),
       associations: await listItemProducts(doc, connection.clientId),
     });
-    if (!query.has('q')) return json({ configured: true });
     const search = query.get('q').trim();
     const hint = (query.get('sugerir') ?? '').slice(0, 600);
     if (search.length > 150) throw new RequestError(400, 'La búsqueda es demasiado larga.');
@@ -42,14 +58,17 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const config = protectConfiguration(request);
+    checkOrigin(request);
     const input = await readJsonBody(request, 4096);
     if (!['sync', 'associate'].includes(input.action)) throw new RequestError(400, 'Acción de productos inválida.');
-    const doc = input.action === 'associate' ? verifiedDocument(input.lineToken, 'product-line', config) : null;
+    const manualSync = input.action === 'sync';
+    const config = manualSync ? readConfig() : protectConfiguration(request);
+    const doc = manualSync ? null : verifiedDocument(input.lineToken, 'product-line', config);
     const rut = doc?.receptor ?? input.rut;
     const connection = await companyConnection(config, rut);
     if (!connection) throw new RequestError(409, 'Guarda las credenciales de Finnegans de esta empresa en Configuración.');
-    if (!doc) {
+    if (manualSync) {
+      if (!signedIn(request)) await reservePublicSync(rut);
       const token = await getFinnegansToken(connection);
       return json(await syncProducts(rut, connection.clientId, token));
     }

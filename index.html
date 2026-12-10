@@ -261,8 +261,10 @@
     const productSettings = document.getElementById('product-settings');
     const productStatus = document.getElementById('product-status');
     let productAccess = Promise.resolve(false);
+    let syncAvailable = false;
     let accessVersion = 0;
     let syncing = false;
+    const embedded = window.self !== window.top;
     const invoiceTools = document.getElementById('invoice-tools');
     const invoiceColumn = document.getElementById('invoice-column');
     const sendSelected = document.getElementById('send-selected');
@@ -613,17 +615,23 @@
       if (productTools.hidden) return;
       const check = ++accessVersion;
       const rut = recipient.value;
+      syncAvailable = false;
       syncProducts.disabled = true;
       productSettings.hidden = true;
       showStatus(productStatus, '');
       productAccess = (async () => {
         try {
-          const { configured } = await productApi({ rut });
+          const { configured, authenticated } = await productApi({ rut });
           if (check !== accessVersion) return false;
+          syncAvailable = configured;
+          const canEdit = configured && authenticated && !embedded;
           syncProducts.disabled = !configured || syncing;
-          productSettings.hidden = configured;
+          productSettings.hidden = canEdit;
           if (!configured) showStatus(productStatus, 'Guarda las credenciales de Finnegans para esta empresa.');
-          return configured;
+          else if (!canEdit) showStatus(productStatus, embedded
+            ? 'Para asociar productos, abre Configuración en otra pestaña.'
+            : 'Inicia sesión para asociar productos.');
+          return canEdit;
         } catch (error) {
           if (check === accessVersion) {
             productSettings.hidden = error.status !== 401;
@@ -635,7 +643,7 @@
     }
 
     syncProducts.addEventListener('click', async () => {
-      if (syncing) return;
+      if (syncing || !syncAvailable) return;
       syncing = true;
       const rut = recipient.value;
       const check = accessVersion;
@@ -649,11 +657,11 @@
       } catch (error) {
         if (check === accessVersion) {
           showStatus(productStatus, error.message, true);
-          productSettings.hidden = ![401, 409].includes(error.status);
+          if ([401, 409].includes(error.status)) productSettings.hidden = false;
         }
       } finally {
         syncing = false;
-        syncProducts.disabled = !await productAccess;
+        syncProducts.disabled = !syncAvailable;
       }
     });
 
@@ -987,18 +995,15 @@
     form.addEventListener('change', () => clearResults('Pulsa Buscar folios para consultar este período.'));
     if (document.querySelector('.tabs')) {
       productTools.hidden = false;
-      if (window.self === window.top) {
-        recipient.addEventListener('change', refreshProductAccess);
-        window.addEventListener('pageshow', event => { if (event.persisted) refreshProductAccess(); });
-        refreshProductAccess();
-      } else {
+      if (embedded) {
         for (const link of document.querySelectorAll('a[href="/configuracion"]')) {
           link.target = '_blank';
           link.rel = 'noopener';
         }
-        productSettings.hidden = false;
-        showStatus(productStatus, 'Para sincronizar o asociar productos, abre Configuración en otra pestaña.');
       }
+      recipient.addEventListener('change', refreshProductAccess);
+      window.addEventListener('pageshow', event => { if (event.persisted) refreshProductAccess(); });
+      refreshProductAccess();
     }
 
     form.addEventListener('submit', async event => {

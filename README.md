@@ -69,12 +69,14 @@ las empresas definidas en `GDEXPRESS_COMPANIES`.
 
 **Probar conexiones** consulta `producto/list` y guarda el catálogo en
 PostgreSQL, separado por RUT y cuenta de Finnegans. Guardar la asociación
-de empresa habilita ese catálogo en **Documentos**. Allí, con la sesión
-de Configuración activa, **Sincronizar productos con Finnegans** incorpora
-productos nuevos y aplica cambios a los existentes. Los inactivos salen
-del selector y conservan sus asociaciones anteriores.
+de empresa habilita el catálogo para esa empresa en **Documentos**.
+**Sincronizar productos con Finnegans** incorpora productos nuevos y aplica
+cambios a los existentes sin iniciar sesión si la empresa tiene credenciales
+guardadas. Sin sesión se admite una solicitud por empresa cada cinco minutos.
+Los inactivos salen del selector y conservan sus asociaciones anteriores.
 
-En el detalle, cada ítem permite buscar por código, nombre o descripción.
+Con sesión de Configuración, cada ítem del detalle permite buscar por código,
+nombre o descripción.
 La selección se guarda por RUT receptor, emisor, tipo de DTE, folio y línea.
 El código de Finnegans se guarda para usarlo como `ProductoCodigo`.
 
