@@ -118,9 +118,18 @@
                 <label for="branch">Empresa o sucursal en Finnegans</label>
                 <select id="branch" name="branchCode" required></select>
               </div>
-              <div class="field" data-option="workflowCode" data-label="Workflow"></div>
-              <div class="field" data-option="paymentCode" data-label="Condición de pago predeterminada"></div>
-              <div class="field" data-option="documentTypeCode" data-label="Tipo de documento"></div>
+              <div class="field">
+                <label for="workflowCode">Workflow</label>
+                <input id="workflowCode" name="workflowCode" type="text" maxlength="200" required>
+              </div>
+              <div class="field">
+                <label for="paymentCode">Condición de pago predeterminada</label>
+                <input id="paymentCode" name="paymentCode" type="text" maxlength="200" required>
+              </div>
+              <div class="field">
+                <label for="documentTypeCode">Tipo de documento</label>
+                <input id="documentTypeCode" name="documentTypeCode" type="text" maxlength="200" required>
+              </div>
             </div>
           </div>
           <div class="actions">
@@ -139,7 +148,7 @@
     const status = document.querySelector('#status');
     const branch = document.querySelector('#branch');
     const association = document.querySelector('#association');
-    const purchaseFields = [...association.querySelectorAll('[data-option]')];
+    const purchaseFields = [...association.querySelectorAll('input')];
     const test = document.querySelector('#test');
     const save = document.querySelector('#save');
     const newCompany = document.querySelector('#new');
@@ -174,48 +183,8 @@
     function resetAssociation() {
       association.hidden = true;
       branch.replaceChildren();
-      for (const field of purchaseFields) field.replaceChildren();
+      for (const field of purchaseFields) field.value = '';
       updateButtons();
-    }
-
-    function fillPurchaseFields(catalogs, selected, defaults) {
-      for (const field of purchaseFields) {
-        const { option, label: title } = field.dataset;
-        const { options, message } = catalogs[option];
-        const label = document.createElement('label');
-        const control = document.createElement(message ? 'input' : 'select');
-        control.id = control.name = option;
-        control.required = true;
-        label.htmlFor = option;
-        label.textContent = title;
-        field.replaceChildren(label, control);
-        if (message) {
-          control.maxLength = 200;
-          control.value = selected[option] ?? '';
-          const suggestions = document.createElement('datalist');
-          suggestions.id = `${option}-codes`;
-          for (const code of new Set([selected[option], defaults?.[option]].filter(Boolean))) {
-            suggestions.append(new Option(code, code));
-          }
-          control.setAttribute('list', suggestions.id);
-          const hint = document.createElement('p');
-          hint.className = 'hint';
-          hint.id = `${option}-hint`;
-          hint.textContent = `${message} Ingresa el código de Finnegans.`;
-          control.setAttribute('aria-describedby', hint.id);
-          field.append(suggestions, hint);
-        } else {
-          control.append(new Option('Selecciona un código', ''));
-          for (const { code, name } of options) control.append(new Option(name && code !== name ? `${code} · ${name}` : code, code));
-          if (options.some(({ code }) => code === selected[option])) control.value = selected[option];
-          if (!options.length) {
-            const hint = document.createElement('p');
-            hint.className = 'hint';
-            hint.textContent = 'Finnegans no devolvió códigos activos.';
-            field.append(hint);
-          }
-        }
-      }
     }
 
     function selectCompany(company) {
@@ -340,7 +309,7 @@
           branch.append(new Option('Selecciona una empresa o sucursal', ''));
           for (const { code, name } of result.branches) branch.append(new Option(`${code} · ${name}`, code));
           if (result.branches.some(({ code }) => code === result.branchCode)) branch.value = result.branchCode;
-          fillPurchaseFields(result.purchaseOptions, result.purchaseSettings, result.purchaseDefaults);
+          for (const field of purchaseFields) field.value = result.purchaseSettings[field.name] ?? '';
           association.hidden = false;
           const found = result.gdexpress.total;
           const gd = found ? `GDExpress encontró ${found} DTE en los últimos 90 días.`

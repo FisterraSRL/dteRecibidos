@@ -46,12 +46,10 @@ Configuración y su API. La AuthKey se usa en el servidor.
 En **Configuración** se puede dar de alta un RUT receptor con su AuthKey de
 GDExpress y el Client ID y Client Secret de Finnegans. La prueba consulta los
 últimos 90 días en GDExpress y carga `empresaSucursal/list` en Finnegans.
-También consulta los catálogos de workflow, condición de pago y tipo de
-documento. Cuando Finnegans no ofrece un catálogo, se puede ingresar un
-código conocido del maestro. Al guardar se valida la sucursal y se comprueba
-que los códigos seleccionados figuren en los catálogos disponibles.
-Los códigos se guardan por RUT. En una empresa existente, dejar las
-credenciales vacías conserva las ya configuradas.
+Los códigos de workflow, condición de pago y tipo de documento se ingresan
+en campos de texto y se guardan por RUT. La sucursal se valida contra el
+catálogo de Finnegans. En una empresa existente, dejar las credenciales
+vacías conserva las ya configuradas.
 
 Para habilitar el guardado, conecta una base PostgreSQL de Neon al proyecto
 de Vercel en **Production**, con el prefijo `DTE_DATABASE`. La integración

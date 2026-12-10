@@ -1,5 +1,5 @@
 import { readRegistry, registryAvailable, requireRegistry, saveRegistry } from '../lib/company-registry.mjs';
-import { getFinnegansToken, listBranches, listPurchaseOptions } from '../lib/finnegans.mjs';
+import { getFinnegansToken, listBranches } from '../lib/finnegans.mjs';
 import { RequestError, testRecipient } from '../lib/gdexpress.mjs';
 import { syncProducts } from '../lib/products.mjs';
 import { purchaseDefaults } from '../lib/purchase-invoice.mjs';
@@ -76,36 +76,27 @@ export async function POST(request) {
       getFinnegansToken(finnegans),
     ]);
     if (input.action === 'test') {
-      const [branches, purchaseOptions, catalog] = await Promise.all([
+      const [branches, catalog] = await Promise.all([
         listBranches(token),
-        listPurchaseOptions(token),
         syncProducts(rut, finnegans.clientId, token).then(
           products => ({ products }),
           error => ({ productsError: error instanceof RequestError ? error.message : 'No se pudo sincronizar el catálogo.' }),
         ),
       ]);
       return json({
-        rut, gdexpress, branches, purchaseOptions, ...catalog,
+        rut, gdexpress, branches, ...catalog,
         branchCode: previous?.branch?.code,
         purchaseSettings: { ...purchaseDefaults, ...previous?.purchaseSettings },
-        purchaseDefaults,
       });
     }
-    const [branches, purchaseOptions] = await Promise.all([listBranches(token), listPurchaseOptions(token)]);
+    const purchaseSettings = {
+      workflowCode: value(input.workflowCode, 200, 'workflow'),
+      paymentCode: value(input.paymentCode, 200, 'condición de pago'),
+      documentTypeCode: value(input.documentTypeCode, 200, 'tipo de documento'),
+    };
+    const branches = await listBranches(token);
     const branch = branches.find(({ code }) => code === input.branchCode);
     if (!branch) throw new RequestError(400, 'Selecciona una empresa o sucursal devuelta por Finnegans.');
-    const purchaseSettings = Object.fromEntries([
-      ['workflowCode', 'workflow'],
-      ['paymentCode', 'condición de pago'],
-      ['documentTypeCode', 'tipo de documento'],
-    ].map(([field, label]) => {
-      const code = value(input[field], 200, label);
-      const { options, message } = purchaseOptions[field];
-      if (!message && !options.some(option => option.code === code)) {
-        throw new RequestError(400, `Selecciona un código activo de ${label} devuelto por Finnegans.`);
-      }
-      return [field, code];
-    }));
     await saveRegistry(registry, { rut, name, gdAuthKey, finnegans, branch, purchaseSettings });
     return json({ rut, name, branch, purchaseSettings });
   } catch (error) {
