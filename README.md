@@ -83,9 +83,11 @@ El código de Finnegans se guarda para usarlo como `ProductoCodigo`.
 
 ### Envío de facturas de compra
 
-Con sesión de Configuración, abre el detalle y asocia un producto activo a
-cada ítem. Selecciona el folio, pulsa **Enviar a Finnegans** y completa los
-códigos de compra del ERP. **Preparar JSON** permite revisar el comprobante.
+En **Documentos**, elige una empresa con credenciales guardadas, selecciona
+los folios y pulsa **Enviar a Finnegans**. Si hace falta, inicia sesión en
+el mismo flujo. En la vista integrada de Finnegans se abre una pestaña con
+la selección. Asocia un producto activo a cada ítem y completa los códigos
+de compra del ERP. **Preparar JSON** permite revisar el comprobante.
 **Confirmar envío** crea la factura en Finnegans.
 
 El portal registra la solicitud y el resultado por folio. Cuando Finnegans

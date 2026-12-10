@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { codeMatches, fail, hasSession, isSameSite, loginPage, readAccess, redirectConfiguration, reply } from '../lib/web.mjs';
+import { codeMatches, configurationCookie, fail, hasSession, isSameSite, json, loginPage, readAccess, redirectConfiguration, reply } from '../lib/web.mjs';
 
 export async function GET(request) {
   try {
@@ -25,7 +25,13 @@ export async function POST(request) {
     const config = readAccess();
     const form = new URLSearchParams(body);
     if (form.has('salir')) return redirectConfiguration(config, { signedOut: true });
-    return codeMatches(form.get('password'), config)
+    const signedIn = codeMatches(form.get('password'), config);
+    if (request.headers.get('Accept') === 'application/json') {
+      return signedIn
+        ? reply('{"authenticated":true}', 200, 'application/json; charset=utf-8', { 'Set-Cookie': configurationCookie(config, true) })
+        : json({ error: 'La contraseña no coincide. Intenta de nuevo.' }, 401);
+    }
+    return signedIn
       ? redirectConfiguration(config, { signedIn: true })
       : redirectConfiguration(config, { failed: true });
   } catch (error) {
