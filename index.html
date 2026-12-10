@@ -734,11 +734,12 @@
       let searchController;
       let timer;
       let saving = false;
+      let suggestion = line.suggestion;
 
       function showSelection() {
         trigger.textContent = saved
           ? `${saved.code} · ${saved.name}${saved.active ? '' : ' (inactivo)'}`
-          : 'Seleccionar producto';
+          : suggestion ? `Sugerido: ${suggestion.code} · ${suggestion.name}` : 'Seleccionar producto';
       }
 
       function stopSearch() {
@@ -772,6 +773,10 @@
           }, null, signal);
           if (signal.aborted) return;
           const products = result.products ?? [];
+          if (!q) {
+            suggestion = products.find(product => product.previouslySelected);
+            showSelection();
+          }
           options.replaceChildren();
           const visible = q ? products : products.slice(0, 8);
           for (const [index, product] of visible.entries()) {

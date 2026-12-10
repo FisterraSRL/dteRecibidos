@@ -1,7 +1,7 @@
 import { documentLines, recoverDetail, recoverPdf, RequestError, validDocument } from '../lib/gdexpress.mjs';
 import { fail, json, isSameSite, readConfig, reply, seal, unseal } from '../lib/web.mjs';
 import { configForRut, mergeCompanies, readRegistry } from '../lib/company-registry.mjs';
-import { backfillItemFingerprints, itemFingerprint } from '../lib/products.mjs';
+import { itemFingerprint, loadItemSuggestions } from '../lib/products.mjs';
 
 export async function GET(request) {
   try {
@@ -19,15 +19,18 @@ export async function GET(request) {
       const detail = await recoverDetail(connection, doc);
       const lines = documentLines(detail.items).map(item => ({ ...item, itemFingerprint: itemFingerprint(item) }));
       const finnegans = registry.entries.find(entry => entry.rut === doc.receptor)?.finnegans;
+      let suggestions = [];
       if (finnegans) {
         try {
-          await backfillItemFingerprints(doc, finnegans.clientId, lines);
+          suggestions = await loadItemSuggestions(doc, finnegans.clientId, lines);
         } catch (error) {
           if (!(error instanceof RequestError)) throw error;
         }
       }
+      const suggestionsByLine = new Map(suggestions.map(({ lineKey, code, name }) => [lineKey, { code, name }]));
       const items = lines.map(({ itemFingerprint, ...item }) => ({
         ...item,
+        suggestion: suggestionsByLine.get(item.lineKey),
         productToken: seal({ ...doc, lineKey: item.lineKey, itemFingerprint }, 'product-line', config),
       }));
       return json({ ...detail, items });
