@@ -85,9 +85,10 @@ El código de Finnegans se guarda para usarlo como `ProductoCodigo`.
 ### Envío de facturas de compra
 
 En **Documentos**, elige una empresa con credenciales guardadas, selecciona
-los folios y pulsa **Enviar a Finnegans**. Si hace falta, inicia sesión en
-el mismo flujo. En la vista integrada de Finnegans se abre una pestaña con
-la selección. Asocia un producto activo a cada ítem y revisa los campos
+los folios y pulsa **Enviar a Finnegans** en la barra debajo de los filtros.
+La revisión se abre en la misma vista, también dentro de Finnegans.
+La contraseña se solicita al entrar en **Configuración**. Asocia un producto
+activo a cada ítem y revisa los campos
 restantes. La sucursal se toma de la configuración del RUT receptor y
 el proveedor del RUT emisor. El flujo usa `30D`, `OPER`, `FC` y `VENTAS`.
 Si ingresas un centro de costo, se distribuye al 100 % en cada ítem.

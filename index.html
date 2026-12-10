@@ -57,11 +57,14 @@
     button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, .table-scroll:focus-visible { outline: 3px solid #3379e7; outline-offset: 3px; }
     .search { background: var(--primary); color: #fff; border: 1px solid transparent; padding: .25rem .85rem; min-height: 2.08rem; font-size: .875rem; }
     .search:hover:not(:disabled) { background: var(--primary-dark); }
-    .product-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem; margin-top: .55rem; }
-    .product-tools p, .product-tools a, .product-picker, .product-popover { font-size: .8125rem; }
-    .product-tools a { color: var(--primary); }
-    .product-tools p, .product-popover p { color: var(--muted); }
-    .product-tools .error, .product-popover .error { color: #882d23; }
+    .document-toolbar { margin-top: .65rem; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: .3rem; background: #f6f8fa; }
+    .document-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .55rem; }
+    .document-actions .secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 2.08rem; padding: .25rem .7rem; border: 1px solid var(--line-strong); border-radius: .25rem; background: #fff; color: var(--primary); font-size: .875rem; font-weight: 600; text-decoration: none; }
+    .document-actions .secondary:hover:not(:disabled) { background: var(--tint); }
+    .document-toolbar p, .product-picker, .product-popover { font-size: .8125rem; }
+    .document-toolbar p, .product-popover p { color: var(--muted); }
+    .document-toolbar p:not(:empty) { margin-top: .35rem; }
+    .document-toolbar .error, .product-popover .error { color: #882d23; }
     .product-picker { width: 100%; min-width: 9rem; }
     .product-trigger { width: 100%; display: flex; gap: .4rem; justify-content: space-between; align-items: baseline; color: var(--primary); background: #fff; border: 1px solid var(--line); padding: .3rem .45rem; text-align: left; overflow-wrap: anywhere; }
     .product-trigger::after { content: ""; flex: none; width: .34rem; height: .34rem; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-.12rem) rotate(45deg); }
@@ -172,14 +175,14 @@
         </div>
         <button id="search" class="search" type="submit">Buscar folios</button>
       </form>
-      <div id="product-tools" class="product-tools" hidden>
-        <button id="sync-products" class="pdf" type="button" disabled>Sincronizar productos con Finnegans</button>
-        <a id="product-settings" href="/configuracion" hidden>Ir a Configuración</a>
+      <div id="document-toolbar" class="document-toolbar" hidden>
+        <div class="document-actions" role="group" aria-label="Acciones de documentos">
+          <button id="sync-products" class="secondary" type="button" disabled>Sincronizar productos con Finnegans</button>
+          <button id="send-selected" class="search" type="button" disabled hidden>Enviar a Finnegans</button>
+          <a class="secondary" href="/configuracion">Ir a Configuración</a>
+          <span id="selected-count" class="invoice-state" aria-live="polite" hidden></span>
+        </div>
         <p id="product-status" role="status"></p>
-      </div>
-      <div id="invoice-tools" class="invoice-toolbar" hidden>
-        <button id="send-selected" class="search" type="button" disabled>Enviar a Finnegans</button>
-        <span id="selected-count" class="invoice-state" aria-live="polite">Selecciona los folios que quieres enviar.</span>
       </div>
     </section>
     <section class="results" aria-labelledby="resultTitle">
@@ -221,12 +224,6 @@
     </header>
     <div class="invoice-review">
       <p id="invoice-reference" class="invoice-state"></p>
-      <form id="invoice-login" action="/configuracion" method="post" hidden>
-        <div class="invoice-fields">
-          <label>Contraseña de Configuración<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
-        </div>
-        <button class="search" type="submit">Continuar al envío</button>
-      </form>
       <form id="invoice-form">
         <div class="invoice-fields">
           <label>Código de moneda local<input name="moneda" value="PES" required maxlength="200"></label>
@@ -261,22 +258,19 @@
     const message = document.getElementById('message');
     const count = document.getElementById('count');
     const body = document.getElementById('documents');
-    const productTools = document.getElementById('product-tools');
+    const documentToolbar = document.getElementById('document-toolbar');
     const syncProducts = document.getElementById('sync-products');
-    const productSettings = document.getElementById('product-settings');
     const productStatus = document.getElementById('product-status');
     let productAccess = Promise.resolve(false);
     let syncAvailable = false;
     let accessVersion = 0;
     let syncing = false;
     const embedded = window.self !== window.top;
-    const invoiceTools = document.getElementById('invoice-tools');
     const invoiceColumn = document.getElementById('invoice-column');
     const sendSelected = document.getElementById('send-selected');
     const selectedCount = document.getElementById('selected-count');
     const invoiceDialog = document.getElementById('invoice-dialog');
     const invoiceForm = document.getElementById('invoice-form');
-    const invoiceLogin = document.getElementById('invoice-login');
     const assignInvoice = document.getElementById('assign-invoice');
     const invoiceStatus = document.getElementById('invoice-status');
     const invoicePayload = document.getElementById('invoice-payload');
@@ -293,7 +287,6 @@
     let invoiceQueue = [];
     let invoiceReview;
     let invoiceBusy = false;
-    let resumedInvoices;
     const invoiceStates = { pending: 'Pendiente', sending: 'Enviando', sent: 'Enviado', error: 'Error', unknown: 'Por verificar' };
     let productPickerId = 0;
     let openProductPicker;
@@ -521,7 +514,6 @@
     function setInvoiceBusy(busy) {
       invoiceBusy = busy;
       for (const control of invoiceForm.elements) control.disabled = busy;
-      for (const control of invoiceLogin.elements) control.disabled = busy;
       for (const button of [closeInvoice, prepareInvoice, confirmInvoice, assignInvoice, verifyInvoice, nextInvoice]) button.disabled = busy;
     }
 
@@ -529,7 +521,7 @@
       invoiceQueue = queue;
       invoiceReview = { entry, edit };
       invoiceForm.reset();
-      invoiceForm.hidden = invoiceLogin.hidden = assignInvoice.hidden = true;
+      invoiceForm.hidden = assignInvoice.hidden = true;
       invoiceForm.elements.numero.value = entry.item.folio;
       invoiceTitle.textContent = `Factura de compra · Folio ${entry.item.folio}`;
       invoiceReference.textContent = `${entry.item.proveedor || 'Proveedor'} · RUT ${entry.item.rutEmisor}`;
@@ -559,40 +551,14 @@
         }
       } catch (error) {
         invoiceForm.hidden = true;
-        if (error.status === 401) {
-          invoiceLogin.hidden = false;
-          showStatus(invoiceStatus, 'Ingresa la contraseña para continuar con el envío.');
-        } else {
-          showStatus(invoiceStatus, error.message, true);
-        }
-      } finally {
-        setInvoiceBusy(false);
-        if (!invoiceLogin.hidden) invoiceLogin.elements.password.focus();
-      }
-    }
-
-    closeInvoice.addEventListener('click', () => invoiceDialog.close());
-    invoiceDialog.addEventListener('close', () => invoiceLogin.reset());
-    invoiceDialog.addEventListener('cancel', event => { if (invoiceBusy) event.preventDefault(); });
-    invoiceLogin.addEventListener('submit', async event => {
-      event.preventDefault();
-      const body = new URLSearchParams(new FormData(invoiceLogin));
-      const { entry, edit } = invoiceReview;
-      const queue = invoiceQueue;
-      setInvoiceBusy(true);
-      try {
-        await request('/configuracion', { method: 'POST', headers: { Accept: 'application/json' }, body, redirect: 'error' });
-        invoiceLogin.reset();
-        refreshProductAccess();
-        await productAccess;
-        loadInvoiceStatuses();
-        await openInvoice(entry, edit, queue);
-      } catch (error) {
         showStatus(invoiceStatus, error.message, true);
       } finally {
         setInvoiceBusy(false);
       }
-    });
+    }
+
+    closeInvoice.addEventListener('click', () => invoiceDialog.close());
+    invoiceDialog.addEventListener('cancel', event => { if (invoiceBusy) event.preventDefault(); });
     assignInvoice.addEventListener('click', () => {
       const entry = invoiceReview.entry;
       invoiceDialog.close();
@@ -600,16 +566,7 @@
     });
     sendSelected.addEventListener('click', () => {
       const [first, ...queue] = [...invoices.values()].filter(entry => entry.checkbox.checked);
-      if (!first) return;
-      if (embedded) {
-        const hash = new URLSearchParams(new FormData(form));
-        for (const entry of [first, ...queue]) hash.append('enviar', entry.id);
-        const destination = new URL('/', location.href);
-        destination.hash = hash;
-        window.open(destination.href, '_blank', 'noopener');
-      } else {
-        openInvoice(first, true, queue);
-      }
+      if (first) openInvoice(first, true, queue);
     });
     nextInvoice.addEventListener('click', () => {
       const [first, ...queue] = invoiceQueue;
@@ -672,29 +629,25 @@
     verifyInvoice.addEventListener('click', () => runInvoiceAction('verify'));
 
     function refreshProductAccess() {
-      if (productTools.hidden) return;
+      if (documentToolbar.hidden) return;
       const check = ++accessVersion;
       const rut = recipient.value;
       syncAvailable = false;
-      invoiceTools.hidden = true;
+      sendSelected.hidden = selectedCount.hidden = true;
       syncProducts.disabled = true;
-      productSettings.hidden = true;
       showStatus(productStatus, '');
       productAccess = (async () => {
         try {
-          const { configured, authenticated } = await productApi({ rut });
+          const { configured } = await productApi({ rut });
           if (check !== accessVersion) return false;
           syncAvailable = configured;
-          invoiceTools.hidden = !configured;
-          const canReviewInvoices = configured && authenticated && !embedded;
+          sendSelected.hidden = selectedCount.hidden = !configured;
           syncProducts.disabled = !configured || syncing;
-          productSettings.hidden = configured;
           if (!configured) showStatus(productStatus, 'Guarda las credenciales de Finnegans para esta empresa.');
-          return canReviewInvoices;
+          return configured;
         } catch (error) {
           if (check === accessVersion) {
-            productSettings.hidden = error.status !== 401;
-            showStatus(productStatus, error.status === 401 ? 'Inicia sesión para sincronizar o asociar productos.' : error.message, error.status !== 401);
+            showStatus(productStatus, error.message, true);
           }
           return false;
         }
@@ -721,7 +674,6 @@
       } catch (error) {
         if (check === accessVersion) {
           showStatus(productStatus, error.message, true);
-          if ([401, 409].includes(error.status)) productSettings.hidden = false;
         }
       } finally {
         syncing = false;
@@ -960,8 +912,7 @@
     async function renderDocuments(documents) {
       const fragment = document.createDocumentFragment();
       const rut = recipient.value;
-      const canReviewInvoices = await productAccess;
-      const invoicesEnabled = syncAvailable;
+      const invoicesEnabled = await productAccess;
       invoiceColumn.hidden = !invoicesEnabled;
       for (const [index, item] of documents.entries()) {
         const row = document.createElement('tr');
@@ -1054,14 +1005,7 @@
       }
       body.replaceChildren(fragment);
       updateInvoiceToolbar();
-      if (canReviewInvoices) loadInvoiceStatuses();
-      if (resumedInvoices) {
-        const selected = [...invoices.values()].filter(entry => resumedInvoices.has(entry.id) && !entry.checkbox.disabled);
-        resumedInvoices = undefined;
-        for (const entry of selected) entry.checkbox.checked = true;
-        updateInvoiceToolbar();
-        if (selected.length) sendSelected.click();
-      }
+      if (invoicesEnabled) loadInvoiceStatuses();
     }
 
     function clearResults(text) {
@@ -1076,7 +1020,7 @@
 
     form.addEventListener('change', () => clearResults('Pulsa Buscar folios para consultar este período.'));
     if (document.querySelector('.tabs')) {
-      productTools.hidden = false;
+      documentToolbar.hidden = false;
       if (embedded) {
         for (const link of document.querySelectorAll('a[href="/configuracion"]')) {
           link.target = '_blank';
@@ -1113,21 +1057,6 @@
         search.textContent = 'Buscar folios';
       }
     });
-
-    if (!embedded && document.querySelector('.tabs') && location.hash) {
-      const selection = new URLSearchParams(location.hash.slice(1));
-      if (selection.has('enviar') && [...recipient.options].some(option => option.value === selection.get('rut'))) {
-        recipient.value = selection.get('rut');
-        from.value = selection.get('desde') ?? '';
-        to.value = selection.get('hasta') ?? '';
-        if (form.checkValidity()) {
-          resumedInvoices = new Set(selection.getAll('enviar'));
-          history.replaceState(history.state, '', location.pathname + location.search);
-          refreshProductAccess();
-          form.requestSubmit();
-        }
-      }
-    }
 
     if (location.protocol === 'file:') {
       search.disabled = true;
