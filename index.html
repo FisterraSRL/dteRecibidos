@@ -59,8 +59,6 @@
     .search:hover:not(:disabled) { background: var(--primary-dark); }
     .document-toolbar { margin-top: .65rem; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: .3rem; background: #f6f8fa; }
     .document-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .55rem; }
-    .document-actions .secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 2.08rem; padding: .25rem .7rem; border: 1px solid var(--line-strong); border-radius: .25rem; background: #fff; color: var(--primary); font-size: .875rem; font-weight: 600; text-decoration: none; }
-    .document-actions .secondary:hover:not(:disabled) { background: var(--tint); }
     .document-toolbar p, .product-picker, .product-popover { font-size: .8125rem; }
     .document-toolbar p, .product-popover p { color: var(--muted); }
     .document-toolbar p:not(:empty) { margin-top: .35rem; }
@@ -177,9 +175,8 @@
       </form>
       <div id="document-toolbar" class="document-toolbar" hidden>
         <div class="document-actions" role="group" aria-label="Acciones de documentos">
-          <button id="sync-products" class="secondary" type="button" disabled>Sincronizar productos con Finnegans</button>
+          <button id="sync-products" class="search" type="button" disabled>Sincronizar productos con Finnegans</button>
           <button id="send-selected" class="search" type="button" disabled hidden>Enviar a Finnegans</button>
-          <a class="secondary" href="/configuracion">Ir a Configuración</a>
           <span id="selected-count" class="invoice-state" aria-live="polite" hidden></span>
         </div>
         <p id="product-status" role="status"></p>
