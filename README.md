@@ -90,7 +90,8 @@ La revisión se abre en la misma vista, también dentro de Finnegans.
 La contraseña se solicita al entrar en **Configuración**. Asocia un producto
 activo a cada ítem y revisa los campos
 restantes. La sucursal se toma de la configuración del RUT receptor y
-el proveedor del RUT emisor. El flujo usa `30D`, `OPER`, `FCCLP-GIRO` y `VENTAS`.
+el proveedor del RUT emisor. El flujo usa `30D`, `OPER`, `FCCLP-GIRO` y `VENTAS`,
+con moneda `CLP` y cotización 1.
 Si ingresas un centro de costo, se distribuye al 100 % en cada ítem.
 **Preparar JSON** permite revisar el comprobante.
 **Confirmar envío** crea la factura en Finnegans.
