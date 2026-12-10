@@ -225,11 +225,7 @@
       <div class="invoice-toolbar">
         <button id="assign-invoice" class="search" type="button" hidden>Ver ítems</button>
         <button id="verify-invoice" class="search" type="button" hidden>Verificar en Finnegans</button>
-        <button id="reactivate-invoice" class="search" type="button" aria-expanded="false" aria-controls="reactivate-confirmation" hidden>Reactivar envío</button>
-      </div>
-      <div id="reactivate-confirmation" class="invoice-toolbar" hidden>
-        <p>Confirma que revisaste en Finnegans que la factura ya no está registrada.</p>
-        <button id="confirm-reactivation" class="search" type="button">Confirmar reactivación</button>
+        <button id="reactivate-invoice" class="search" type="button" hidden>Reactivar envío</button>
       </div>
     </div>
   </dialog>
@@ -262,8 +258,6 @@
     const invoiceResponse = document.getElementById('invoice-response');
     const verifyInvoice = document.getElementById('verify-invoice');
     const reactivateInvoice = document.getElementById('reactivate-invoice');
-    const reactivateConfirmation = document.getElementById('reactivate-confirmation');
-    const confirmReactivation = document.getElementById('confirm-reactivation');
     const closeInvoice = document.getElementById('close-invoice');
     const invoiceTitle = document.getElementById('invoice-title');
     const invoiceReference = document.getElementById('invoice-reference');
@@ -493,7 +487,6 @@
       assignInvoice.hidden = record.state !== 'error';
       verifyInvoice.hidden = record.state !== 'unknown';
       reactivateInvoice.hidden = record.state !== 'sent';
-      showReactivation(false);
       showStatus(invoiceStatus, [invoiceStates[record.state], record.response?.error || record.response?.message].filter(Boolean).join(' · '), ['error', 'unknown'].includes(record.state));
     }
 
@@ -502,8 +495,7 @@
       invoiceTitle.textContent = `${previewUrl ? 'JSON' : 'Factura de compra'} · Folio ${entry.item.folio}`;
       invoiceReference.textContent = `${entry.item.proveedor || 'Proveedor'} · RUT ${entry.item.rutEmisor}`;
       assignInvoice.hidden = verifyInvoice.hidden = reactivateInvoice.hidden = true;
-      verifyInvoice.disabled = confirmReactivation.disabled = false;
-      showReactivation(false);
+      verifyInvoice.disabled = reactivateInvoice.disabled = false;
       invoicePayloadTitle.textContent = 'JSON del intento registrado';
       showInvoiceJson(invoicePayload, null);
       showInvoiceJson(invoiceResponse, null);
@@ -598,13 +590,11 @@
     async function checkInvoice(event) {
       const entry = invoiceReview;
       const button = event.currentTarget;
-      const reactivating = button === confirmReactivation;
+      const reactivating = button === reactivateInvoice;
       button.disabled = true;
-      showStatus(invoiceStatus, reactivating ? 'Comprobando si el folio puede reactivarse…' : 'Verificando en Finnegans…');
+      showStatus(invoiceStatus, reactivating ? 'Reactivando el envío…' : 'Verificando en Finnegans…');
       try {
-        entry.result = await invoiceApi(reactivating
-          ? { action: 'reactivate', document: entry.token, confirmedAbsent: true }
-          : { action: 'verify', document: entry.token });
+        entry.result = await invoiceApi({ action: reactivating ? 'reactivate' : 'verify', document: entry.token });
         updateInvoiceEntry(entry, entry.result);
         if (invoiceReview === entry && invoiceDialog.open) showInvoiceResult(entry.result);
       } catch (error) {
@@ -614,14 +604,8 @@
       }
     }
 
-    function showReactivation(open) {
-      reactivateConfirmation.hidden = !open;
-      reactivateInvoice.setAttribute('aria-expanded', String(open));
-    }
-
     verifyInvoice.addEventListener('click', checkInvoice);
-    reactivateInvoice.addEventListener('click', () => showReactivation(reactivateConfirmation.hidden));
-    confirmReactivation.addEventListener('click', checkInvoice);
+    reactivateInvoice.addEventListener('click', checkInvoice);
 
     function refreshProductAccess() {
       if (documentToolbar.hidden) return;

@@ -89,13 +89,9 @@ export async function POST(request) {
     if (input.action === 'read') return json(current);
     if (input.action === 'reactivate') {
       if (current.state !== 'sent') return json(current);
-      if (input.confirmedAbsent !== true) throw new RequestError(400, 'Confirma que revisaste el folio en Finnegans antes de reactivarlo.');
       if (record.account !== account) throw new RequestError(409, 'Usa la cuenta de Finnegans con la que se envió el folio para reactivarlo.');
-      const token = await getFinnegansToken(company.finnegans);
-      const { found } = await verifyPurchaseInvoice(token, id);
-      if (found) throw new RequestError(409, 'La factura sigue registrada en Finnegans. El folio permanece enviado.');
       const reactivated = await reactivateInvoice(id, record.attempt, account, {
-        message: 'Finnegans no encontró la factura. Ya puedes seleccionar el folio y volver a enviarlo.',
+        message: 'Ya puedes seleccionar el folio y volver a enviarlo.',
       });
       return json(view(reactivated ?? await invoiceSubmission(id), id, account));
     }
