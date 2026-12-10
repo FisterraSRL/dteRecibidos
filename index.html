@@ -133,9 +133,6 @@
     .invoice-dialog { height: auto; overflow: auto; }
     .invoice-dialog[open] { display: block; }
     .invoice-review { padding: .8rem; }
-    .invoice-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .5rem; }
-    .invoice-fields label { display: grid; gap: .2rem; padding: 0; white-space: normal; }
-    .invoice-fields input { width: 100%; min-height: 2rem; color: inherit; background: #fff; border: 1px solid var(--line-strong); border-radius: .25rem; padding: .25rem .45rem; }
     .invoice-review pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0; padding: .55rem; background: #f1f3f5; font-size: .8125rem; }
     .invoice-review details { margin-top: .5rem; }
     .invoice-review p { margin-bottom: .5rem; }
@@ -180,6 +177,7 @@
           <span id="selected-count" class="invoice-state" aria-live="polite" hidden></span>
         </div>
         <p id="product-status" role="status"></p>
+        <p id="send-status" role="status"></p>
       </div>
     </section>
     <section class="results" aria-labelledby="resultTitle">
@@ -221,26 +219,12 @@
     </header>
     <div class="invoice-review">
       <p id="invoice-reference" class="invoice-state"></p>
-      <form id="invoice-form">
-        <div class="invoice-fields">
-          <label>Código de moneda local<input name="moneda" value="PES" required maxlength="200"></label>
-          <label>Tipo impositivo (si aplica)<input name="comprobante" maxlength="200"></label>
-          <label>Número de comprobante<input name="numero" required maxlength="200"></label>
-          <label>Fecha contable<input name="fecha" type="date" required></label>
-          <label>Centro de costo de todos los ítems (si aplica)<input name="centroCosto" maxlength="200"></label>
-          <label>CAE (si aplica)<input name="cae" inputmode="numeric" maxlength="16"></label>
-          <label>Vencimiento del CAE<input name="caeVence" type="date"></label>
-        </div>
-        <button id="prepare-invoice" class="search" type="submit">Preparar JSON</button>
-      </form>
       <p id="invoice-status" role="status"></p>
       <details id="invoice-payload" open hidden><summary>JSON de la factura</summary><pre></pre></details>
-      <details id="invoice-response" open hidden><summary>JSON de respuesta de Finnegans</summary><pre></pre></details>
+      <details id="invoice-response" open hidden><summary>Detalle del resultado</summary><pre></pre></details>
       <div class="invoice-toolbar">
-        <button id="confirm-invoice" class="search" type="button" hidden>Confirmar envío</button>
-        <button id="assign-invoice" class="search" type="button" hidden>Asignar productos</button>
+        <button id="assign-invoice" class="search" type="button" hidden>Ver ítems</button>
         <button id="verify-invoice" class="search" type="button" hidden>Verificar en Finnegans</button>
-        <button id="next-invoice" class="pdf" type="button" hidden>Siguiente folio</button>
       </div>
     </div>
   </dialog>
@@ -263,24 +247,20 @@
     const embedded = window.self !== window.top;
     const invoiceColumn = document.getElementById('invoice-column');
     const sendSelected = document.getElementById('send-selected');
+    const sendStatus = document.getElementById('send-status');
     const selectedCount = document.getElementById('selected-count');
     const invoiceDialog = document.getElementById('invoice-dialog');
-    const invoiceForm = document.getElementById('invoice-form');
     const assignInvoice = document.getElementById('assign-invoice');
     const invoiceStatus = document.getElementById('invoice-status');
     const invoicePayload = document.getElementById('invoice-payload');
     const invoiceResponse = document.getElementById('invoice-response');
-    const confirmInvoice = document.getElementById('confirm-invoice');
     const verifyInvoice = document.getElementById('verify-invoice');
-    const nextInvoice = document.getElementById('next-invoice');
     const closeInvoice = document.getElementById('close-invoice');
-    const prepareInvoice = document.getElementById('prepare-invoice');
     const invoiceTitle = document.getElementById('invoice-title');
     const invoiceReference = document.getElementById('invoice-reference');
     const invoices = new Map();
-    let invoiceQueue = [];
     let invoiceReview;
-    let invoiceBusy = false;
+    let sendingInvoices = false;
     const invoiceStates = { pending: 'Pendiente', sending: 'Enviando', sent: 'Enviado', error: 'Error', unknown: 'Por verificar' };
     let productPickerId = 0;
     let openProductPicker;
@@ -434,7 +414,7 @@
 
     function updateInvoiceToolbar() {
       const count = [...invoices.values()].filter(entry => entry.checkbox.checked).length;
-      sendSelected.disabled = !count;
+      sendSelected.disabled = sendingInvoices || !count;
       selectedCount.textContent = count ? `${count} ${count === 1 ? 'folio seleccionado' : 'folios seleccionados'}` : 'Selecciona los folios que quieres enviar.';
     }
 
@@ -446,7 +426,9 @@
       entry.control.title = !supported ? 'El envío admite facturas afectas y exentas.' : '';
       entry.indicator.dataset.state = entry.state;
       entry.indicator.textContent = invoiceStates[entry.state];
-      entry.history.hidden = entry.state === 'pending';
+      entry.history.hidden = ['pending', 'sending'].includes(entry.state);
+      entry.history.textContent = entry.state === 'error' ? 'Ver error' : 'Ver JSON';
+      entry.history.setAttribute('aria-label', `${entry.history.textContent} del folio ${entry.item.folio}`);
       if (refresh) updateInvoiceToolbar();
     }
 
@@ -459,11 +441,10 @@
       const indicator = detailNode('span', '', 'invoice-state');
       const history = detailNode('button', 'Ver JSON', 'pdf');
       history.type = 'button';
-      history.setAttribute('aria-label', `Ver JSON del envío del folio ${item.folio}`);
       const id = `DTE-${rut}-${item.rutEmisor.toUpperCase()}-${item.tipo}-${item.folio}`;
       const token = new URL(item.detalle, location.href).searchParams.get('id');
-      const entry = { id, item, token, control, checkbox, indicator, history, state: 'pending', ready: false };
-      history.addEventListener('click', () => openInvoice(entry, false, []));
+      const entry = { id, item, token, control, checkbox, indicator, history, state: 'pending' };
+      history.addEventListener('click', () => openInvoice(entry));
       invoices.set(id, entry);
       control.append(checkbox, indicator, history);
       row.insertCell().append(control);
@@ -481,7 +462,7 @@
           if (!anchor.control.isConnected) return;
           for (const status of result.statuses) {
             const entry = invoices.get(status.id);
-            if (entry) updateInvoiceEntry(entry, status, false);
+            if (entry && !entry.result && entry.state !== 'sending') updateInvoiceEntry(entry, status, false);
           }
           updateInvoiceToolbar();
         } catch (error) {
@@ -497,126 +478,93 @@
     }
 
     function showInvoiceResult(record) {
-      updateInvoiceEntry(invoiceReview.entry, record);
+      updateInvoiceEntry(invoiceReview, record);
       showInvoiceJson(invoicePayload, record.payload);
       showInvoiceJson(invoiceResponse, record.response);
-      invoiceForm.hidden = !invoiceReview.edit || !invoiceReview.entry.ready || !['pending', 'error'].includes(record.state);
+      assignInvoice.hidden = record.state !== 'error';
       verifyInvoice.hidden = record.state !== 'unknown';
       showStatus(invoiceStatus, [invoiceStates[record.state], record.response?.error || record.response?.message].filter(Boolean).join(' · '), ['error', 'unknown'].includes(record.state));
     }
 
-    function setInvoiceBusy(busy) {
-      invoiceBusy = busy;
-      for (const control of invoiceForm.elements) control.disabled = busy;
-      for (const button of [closeInvoice, prepareInvoice, confirmInvoice, assignInvoice, verifyInvoice, nextInvoice]) button.disabled = busy;
-    }
-
-    async function openInvoice(entry, edit, queue) {
-      invoiceQueue = queue;
-      invoiceReview = { entry, edit };
-      invoiceForm.reset();
-      invoiceForm.hidden = assignInvoice.hidden = true;
-      invoiceForm.elements.numero.value = entry.item.folio;
+    async function openInvoice(entry) {
+      invoiceReview = entry;
       invoiceTitle.textContent = `Factura de compra · Folio ${entry.item.folio}`;
       invoiceReference.textContent = `${entry.item.proveedor || 'Proveedor'} · RUT ${entry.item.rutEmisor}`;
-      confirmInvoice.hidden = verifyInvoice.hidden = true;
-      nextInvoice.hidden = !queue.length;
+      assignInvoice.hidden = verifyInvoice.hidden = true;
+      verifyInvoice.disabled = false;
       showInvoiceJson(invoicePayload, null);
       showInvoiceJson(invoiceResponse, null);
       showStatus(invoiceStatus, 'Consultando el estado…');
       if (!invoiceDialog.open) invoiceDialog.showModal();
-      setInvoiceBusy(true);
       try {
-        const record = await invoiceApi({ action: 'read', document: entry.token });
-        showInvoiceResult(record);
-        if (edit && ['pending', 'error'].includes(record.state)) {
-          await entry.loadProducts();
-          invoiceForm.elements.fecha.value = entry.detail?.emision ?? '';
-          if (!entry.ready) {
-            assignInvoice.hidden = false;
-            showStatus(invoiceStatus, 'Asocia un producto activo a cada ítem para completar el envío.');
-          } else {
-            invoiceForm.hidden = false;
-          }
-        }
+        const record = entry.result ?? await invoiceApi({ action: 'read', document: entry.token });
+        if (invoiceReview === entry && invoiceDialog.open) showInvoiceResult(record);
       } catch (error) {
-        invoiceForm.hidden = true;
-        showStatus(invoiceStatus, error.message, true);
-      } finally {
-        setInvoiceBusy(false);
+        if (invoiceReview === entry && invoiceDialog.open) showStatus(invoiceStatus, error.message, true);
       }
     }
 
     closeInvoice.addEventListener('click', () => invoiceDialog.close());
-    invoiceDialog.addEventListener('cancel', event => { if (invoiceBusy) event.preventDefault(); });
     assignInvoice.addEventListener('click', () => {
-      const entry = invoiceReview.entry;
       invoiceDialog.close();
-      entry.showDetails();
-    });
-    sendSelected.addEventListener('click', () => {
-      const [first, ...queue] = [...invoices.values()].filter(entry => entry.checkbox.checked);
-      if (first) openInvoice(first, true, queue);
-    });
-    nextInvoice.addEventListener('click', () => {
-      const [first, ...queue] = invoiceQueue;
-      if (first) openInvoice(first, true, queue);
-    });
-    invoiceForm.addEventListener('input', () => {
-      if (!invoiceReview.fields) return;
-      invoiceReview.fields = undefined;
-      confirmInvoice.hidden = true;
-      showInvoiceJson(invoicePayload, null);
-      showStatus(invoiceStatus, 'Prepara nuevamente el JSON para revisar los cambios.');
-    });
-    invoiceForm.addEventListener('submit', async event => {
-      event.preventDefault();
-      const fields = Object.fromEntries(new FormData(invoiceForm));
-      confirmInvoice.hidden = true;
-      showInvoiceJson(invoicePayload, null);
-      showInvoiceJson(invoiceResponse, null);
-      showStatus(invoiceStatus, 'Preparando la factura…');
-      setInvoiceBusy(true);
-      try {
-        const result = await invoiceApi({ action: 'preview', document: invoiceReview.entry.token, fields });
-        if (result.digest) {
-          Object.assign(invoiceReview, { fields, digest: result.digest });
-          showInvoiceJson(invoicePayload, result.payload);
-          showStatus(invoiceStatus, 'Revisa el JSON antes de confirmar el envío.');
-          confirmInvoice.hidden = false;
-        } else showInvoiceResult(result);
-      } catch (error) {
-        showStatus(invoiceStatus, error.message, true);
-      } finally {
-        setInvoiceBusy(false);
-      }
+      invoiceReview.showDetails();
     });
 
-    async function runInvoiceAction(action) {
-      const { entry, fields, digest } = invoiceReview;
-      if (action === 'send' && !fields) return;
-      confirmInvoice.hidden = true;
-      showStatus(invoiceStatus, action === 'send' ? 'Enviando a Finnegans…' : 'Verificando en Finnegans…');
-      setInvoiceBusy(true);
+    async function submitInvoice(entry) {
       try {
-        const result = await invoiceApi({ action, document: entry.token, fields, digest });
-        if (action === 'send') entry.checkbox.checked = false;
-        showInvoiceResult(result);
+        return await invoiceApi({ action: 'submit', document: entry.token });
       } catch (error) {
-        showStatus(invoiceStatus, error.message, true);
-        if (action === 'send') {
-          try {
-            const record = await invoiceApi({ action: 'read', document: entry.token });
-            if (record.state !== 'pending' && record.state !== 'error') showInvoiceResult(record);
-          } catch { /* Conserva el error mostrado y vuelve a consultar al abrir el folio. */ }
+        try {
+          const record = await invoiceApi({ action: 'read', document: entry.token });
+          if (record.state !== 'pending') return record;
+        } catch { /* La interfaz conserva el resultado incierto cuando no puede consultar el registro. */ }
+        if (!error.status || error.status >= 500) {
+          return { state: 'unknown', response: { error: 'No se pudo confirmar el envío. Verifica el folio antes de reintentar.' } };
         }
-      } finally {
-        setInvoiceBusy(false);
+        return { state: 'error', response: { error: error.message } };
       }
     }
 
-    confirmInvoice.addEventListener('click', () => runInvoiceAction('send'));
-    verifyInvoice.addEventListener('click', () => runInvoiceAction('verify'));
+    sendSelected.addEventListener('click', async () => {
+      const selected = [...invoices.values()].filter(entry => entry.checkbox.checked && !entry.checkbox.disabled);
+      if (sendingInvoices || !selected.length) return;
+      sendingInvoices = true;
+      const anchor = selected[0].control;
+      const results = { sent: 0, error: 0, pending: 0 };
+      for (const entry of selected) updateInvoiceEntry(entry, { state: 'sending' }, false);
+      updateInvoiceToolbar();
+      try {
+        for (const [index, entry] of selected.entries()) {
+          if (anchor.isConnected) showStatus(sendStatus, `Enviando folio ${entry.item.folio} (${index + 1}/${selected.length})…`);
+          entry.result = await submitInvoice(entry);
+          updateInvoiceEntry(entry, entry.result);
+          if (entry.result.state === 'sent') results.sent++;
+          else if (entry.result.state === 'error') results.error++;
+          else results.pending++;
+        }
+        if (anchor.isConnected) {
+          showStatus(sendStatus, `${results.sent} enviados · ${results.error} con error · ${results.pending} por verificar`, Boolean(results.error || results.pending));
+        }
+      } finally {
+        sendingInvoices = false;
+        updateInvoiceToolbar();
+      }
+    });
+
+    verifyInvoice.addEventListener('click', async () => {
+      const entry = invoiceReview;
+      verifyInvoice.disabled = true;
+      showStatus(invoiceStatus, 'Verificando en Finnegans…');
+      try {
+        entry.result = await invoiceApi({ action: 'verify', document: entry.token });
+        updateInvoiceEntry(entry, entry.result);
+        if (invoiceReview === entry && invoiceDialog.open) showInvoiceResult(entry.result);
+      } catch (error) {
+        if (invoiceReview === entry && invoiceDialog.open) showStatus(invoiceStatus, error.message, true);
+      } finally {
+        if (invoiceReview === entry) verifyInvoice.disabled = false;
+      }
+    });
 
     function refreshProductAccess() {
       if (documentToolbar.hidden) return;
@@ -705,7 +653,7 @@
     window.visualViewport?.addEventListener('resize', positionProductPicker);
     window.visualViewport?.addEventListener('scroll', positionProductPicker);
 
-    function productPicker(line, token, catalog, saved, onSaved) {
+    function productPicker(line, token, catalog, saved) {
       const picker = detailNode('div', '', 'product-picker');
       const trigger = detailNode('button', '', 'product-trigger');
       const popup = detailNode('div', '', 'product-popover');
@@ -817,7 +765,6 @@
             action: 'associate', lineToken: line.productToken, catalog, code,
           }));
           showSelection();
-          onSaved(line.lineKey, saved);
           if (popup.matches(':popover-open')) popup.hidePopover();
           showStatus(state, saved ? 'Asociación guardada.' : 'Asociación eliminada.');
         } catch (error) {
@@ -831,24 +778,18 @@
       return picker;
     }
 
-    async function addProductColumn(table, lines, item, onProducts) {
+    async function addProductColumn(table, lines, item) {
       if (!table?.isConnected || !lines[0]?.productToken) return;
       const token = new URL(item.detalle, location.href).searchParams.get('id');
       const result = await productApi({ documento: token });
       if (!table.isConnected || !result.configured) return;
       const associations = new Map(result.associations.map(row => [row.lineKey, row]));
-      function productUpdated(lineKey, product) {
-        if (product) associations.set(lineKey, product);
-        else associations.delete(lineKey);
-        onProducts(lines.every(line => associations.get(line.lineKey)?.active));
-      }
       const header = detailNode('th', 'Producto Finnegans', 'product-heading');
       header.scope = 'col';
       table.tHead.rows[0].append(header);
       for (const [index, line] of lines.entries()) {
-        table.tBodies[0].rows[index].insertCell().append(productPicker(line, token, result.catalog, associations.get(line.lineKey), productUpdated));
+        table.tBodies[0].rows[index].insertCell().append(productPicker(line, token, result.catalog, associations.get(line.lineKey)));
       }
-      onProducts(lines.every(line => associations.get(line.lineKey)?.active));
     }
 
     function clearPdf() {
@@ -949,7 +890,6 @@
             panel.replaceChildren(status);
             try {
               const data = await (await request(item.detalle)).json();
-              if (invoice) invoice.detail = data;
               return { data, table: renderDetail(panel, data, item, taxCell) };
             } catch (error) {
               status.textContent = `${error.message} Cierra y vuelve a abrir el detalle para reintentar.`;
@@ -963,9 +903,7 @@
         async function loadProducts() {
           const { data, table } = await loadDetail();
           if (!invoice) return;
-          productRequest ??= addProductColumn(table, data.items, item, ready => {
-            invoice.ready = ready;
-          }).catch(error => {
+          productRequest ??= addProductColumn(table, data.items, item).catch(error => {
             productRequest = undefined;
             throw error;
           });
@@ -984,7 +922,7 @@
             }
           });
         }
-        if (invoice) Object.assign(invoice, { loadProducts, showDetails });
+        if (invoice) invoice.showDetails = showDetails;
         toggle.addEventListener('click', () => {
           showDetails(detailRow.hidden);
         });
@@ -1005,6 +943,7 @@
       invoiceColumn.hidden = true;
       updateInvoiceToolbar();
       count.textContent = '';
+      showStatus(sendStatus, '');
       showStatus(message, text);
     }
 

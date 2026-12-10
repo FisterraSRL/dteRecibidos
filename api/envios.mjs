@@ -1,9 +1,9 @@
 import { configForRut, readRegistry } from '../lib/company-registry.mjs';
 import { createPurchaseInvoice, getFinnegansToken, verifyPurchaseInvoice } from '../lib/finnegans.mjs';
 import { recoverDetail, RequestError, validDocument } from '../lib/gdexpress.mjs';
-import { finishInvoice, invoiceStatuses, invoiceSubmission, reserveInvoice } from '../lib/invoice-submissions.mjs';
+import { finishInvoice, invoiceStatuses, invoiceSubmission, recordInvoiceError, reserveInvoice } from '../lib/invoice-submissions.mjs';
 import { catalogScope, listItemProducts } from '../lib/products.mjs';
-import { buildPurchaseInvoice, invoiceDigest, invoiceIdentity } from '../lib/purchase-invoice.mjs';
+import { buildPurchaseInvoice, invoiceIdentity } from '../lib/purchase-invoice.mjs';
 import { fail, isSameSite, json, readConfig, readJsonBody, unseal } from '../lib/web.mjs';
 
 function readDocument(token, config) {
@@ -34,7 +34,7 @@ export async function POST(request) {
       if (!ids.length) return json({ statuses: [] });
       return json({ statuses: (await invoiceStatuses(ids)).map(row => view(row, row.id)) });
     }
-    if (!['read', 'preview', 'send', 'verify'].includes(input.action)) throw new RequestError(400, 'Acción de envío inválida.');
+    if (!['read', 'preview', 'submit', 'verify'].includes(input.action)) throw new RequestError(400, 'Acción de envío inválida.');
     const doc = readDocument(input.document, config);
     const id = invoiceIdentity(doc);
     const registry = await readRegistry();
@@ -53,18 +53,22 @@ export async function POST(request) {
       return json(view(finished ?? await invoiceSubmission(id), id, account));
     }
     if (record && record.state !== 'error') return json(current);
-    if (!input.fields || typeof input.fields !== 'object' || Array.isArray(input.fields)) {
-      throw new RequestError(422, 'Completa los datos de la factura de compra.');
+    let payload = null;
+    let token;
+    try {
+      const [detail, associations] = await Promise.all([
+        recoverDetail(configForRut(config, registry, doc.receptor), doc),
+        listItemProducts(doc, company.finnegans.clientId),
+      ]);
+      payload = buildPurchaseInvoice(doc, detail, company, associations);
+      if (input.action === 'preview') return json({ ...current, payload });
+      token = await getFinnegansToken(company.finnegans);
+    } catch (error) {
+      if (input.action !== 'submit' || !(error instanceof RequestError)) throw error;
+      const response = { error: error.message, status: error.status };
+      const failed = await recordInvoiceError(id, account, payload, response);
+      return json(view(failed ?? await invoiceSubmission(id), id, account));
     }
-    const [detail, associations] = await Promise.all([
-      recoverDetail(configForRut(config, registry, doc.receptor), doc),
-      listItemProducts(doc, company.finnegans.clientId),
-    ]);
-    const payload = buildPurchaseInvoice(doc, detail, company, associations, input.fields);
-    const digest = invoiceDigest(payload, account);
-    if (input.action === 'preview') return json({ ...current, payload, digest });
-    if (input.digest !== digest) throw new RequestError(409, 'La factura cambió después de la revisión. Vuelve a preparar el JSON.');
-    const token = await getFinnegansToken(company.finnegans);
     const attempt = await reserveInvoice(id, account, payload);
     if (!attempt) return json(view(await invoiceSubmission(id), id, account));
     const outcome = await createPurchaseInvoice(token, payload);

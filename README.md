@@ -85,16 +85,16 @@ El código de Finnegans se guarda para usarlo como `ProductoCodigo`.
 ### Envío de facturas de compra
 
 En **Documentos**, elige una empresa con credenciales guardadas, selecciona
-los folios y pulsa **Enviar a Finnegans** en la barra debajo de los filtros.
-La revisión se abre en la misma vista, también dentro de Finnegans.
-La contraseña se solicita al entrar en **Configuración**. Asocia un producto
-activo a cada ítem y revisa los campos
-restantes. La sucursal se toma de la configuración del RUT receptor y
-el proveedor del RUT emisor. El flujo usa `30D`, `OPER`, `FCCLP-GIRO` y `VENTAS`.
-Si ingresas un centro de costo, se distribuye al 100 % en cada ítem.
-El JSON incluye `Conceptos: []`.
-**Preparar JSON** permite revisar el comprobante.
-**Confirmar envío** crea la factura en Finnegans.
+un producto activo para cada ítem, marca los folios y pulsa **Enviar a
+Finnegans** en la barra debajo de los filtros. El portal genera y envía
+el JSON desde la misma vista. La contraseña se solicita al entrar en
+**Configuración**.
+
+La sucursal se toma de la configuración del RUT receptor y el proveedor
+del RUT emisor. La fecha de emisión del DTE se usa como fecha contable y
+fecha de comprobante, y el folio se usa como número de comprobante.
+El JSON usa `30D`, `OPER`, `FCCLP-GIRO`, `VENTAS`, `PES` y `Conceptos: []`.
+Cada fila muestra el resultado y ofrece **Ver JSON** o **Ver error**.
 
 El portal registra la solicitud y el resultado por folio. Cuando Finnegans
 confirma un envío, el portal impide enviarlo otra vez. Si la respuesta es
