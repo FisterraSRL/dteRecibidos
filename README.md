@@ -72,7 +72,8 @@ PostgreSQL, separado por RUT y cuenta de Finnegans. Guardar la asociación
 de empresa habilita el catálogo para esa empresa en **Documentos**.
 **Sincronizar productos con Finnegans** incorpora productos nuevos y aplica
 cambios a los existentes sin iniciar sesión si la empresa tiene credenciales
-guardadas. Sin sesión se admite una solicitud por empresa cada cinco minutos.
+guardadas. Si se repite una sincronización sin sesión durante el minuto
+siguiente, el portal muestra el resultado reciente.
 Los inactivos salen del selector y conservan sus asociaciones anteriores.
 
 Con sesión de Configuración, cada ítem del detalle permite buscar por código,

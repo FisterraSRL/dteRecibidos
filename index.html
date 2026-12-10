@@ -652,7 +652,12 @@
       try {
         const result = await productApi(null, { action: 'sync', rut });
         if (check === accessVersion) {
-          showStatus(productStatus, `${result.added} nuevos, ${result.updated} actualizados, ${result.unchanged} sin cambios, ${result.invalid} inválidos y ${result.duplicates} duplicados omitidos.`, Boolean(result.invalid));
+          if (result.pending) {
+            showStatus(productStatus, 'Ya hay una sincronización en curso para esta empresa.');
+          } else {
+            const prefix = result.recent ? 'Última sincronización (hace menos de un minuto).' : 'Sincronización completada.';
+            showStatus(productStatus, `${prefix} ${result.added} nuevos, ${result.updated} actualizados, ${result.unchanged} sin cambios, ${result.invalid} inválidos y ${result.duplicates} duplicados omitidos.`, Boolean(result.invalid));
+          }
         }
       } catch (error) {
         if (check === accessVersion) {

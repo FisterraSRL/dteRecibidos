@@ -1,7 +1,7 @@
 import { mergeCompanies, readRegistry } from '../lib/company-registry.mjs';
 import { getFinnegansToken } from '../lib/finnegans.mjs';
 import { RequestError, validDocument } from '../lib/gdexpress.mjs';
-import { associateItem, catalogScope, listItemProducts, reservePublicSync, searchProducts, syncProducts } from '../lib/products.mjs';
+import { associateItem, catalogScope, listItemProducts, searchProducts, syncProducts, syncPublicProducts } from '../lib/products.mjs';
 import { fail, hasSession, isSameSite, json, protectConfiguration, readAccess, readConfig, readJsonBody, unseal } from '../lib/web.mjs';
 
 function checkOrigin(request) {
@@ -68,7 +68,7 @@ export async function POST(request) {
     const connection = await companyConnection(config, rut);
     if (!connection) throw new RequestError(409, 'Guarda las credenciales de Finnegans de esta empresa en Configuración.');
     if (manualSync) {
-      if (!signedIn(request)) await reservePublicSync(rut);
+      if (!signedIn(request)) return json(await syncPublicProducts(rut, connection));
       const token = await getFinnegansToken(connection);
       return json(await syncProducts(rut, connection.clientId, token));
     }
