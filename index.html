@@ -227,8 +227,6 @@
           <label>Tipo impositivo (si aplica)<input name="comprobante" maxlength="200"></label>
           <label>Número de comprobante<input name="numero" required maxlength="200"></label>
           <label>Fecha contable<input name="fecha" type="date" required></label>
-          <label id="invoice-tax">Concepto de IVA<input name="iva" maxlength="200"></label>
-          <label>Concepto exento<input name="conceptoExento" value="ivacomexe" required maxlength="200"></label>
           <label>Centro de costo de todos los ítems (si aplica)<input name="centroCosto" maxlength="200"></label>
           <label>CAE (si aplica)<input name="cae" inputmode="numeric" maxlength="16"></label>
           <label>Vencimiento del CAE<input name="caeVence" type="date"></label>
@@ -277,7 +275,6 @@
     const nextInvoice = document.getElementById('next-invoice');
     const closeInvoice = document.getElementById('close-invoice');
     const prepareInvoice = document.getElementById('prepare-invoice');
-    const invoiceTax = document.getElementById('invoice-tax');
     const invoiceTitle = document.getElementById('invoice-title');
     const invoiceReference = document.getElementById('invoice-reference');
     const invoices = new Map();
@@ -535,10 +532,6 @@
         if (edit && ['pending', 'error'].includes(record.state)) {
           await entry.loadProducts();
           invoiceForm.elements.fecha.value = entry.detail?.emision ?? '';
-          invoiceTax.hidden = !entry.detail?.iva;
-          invoiceForm.elements.iva.required = !invoiceTax.hidden;
-          const tasa = entry.detail?.tasaIva ?? (entry.detail?.iva && entry.detail?.neto ? 100 * entry.detail.iva / entry.detail.neto : 0);
-          if (!invoiceTax.hidden && Math.abs(tasa - 19) < .1) invoiceForm.elements.iva.value = 'COMPRA_IVA_19';
           if (!entry.ready) {
             assignInvoice.hidden = false;
             showStatus(invoiceStatus, 'Asocia un producto activo a cada ítem para completar el envío.');
