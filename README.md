@@ -95,8 +95,9 @@ del RUT emisor. La fecha de emisión del DTE se usa como fecha contable y
 fecha de comprobante, y el folio se usa como número de comprobante.
 El JSON usa `30D`, `OPER`, `FCCLP-GIRO`, `VENTAS` y `PES`.
 Cada fila muestra el resultado y ofrece **Ver JSON** o **Ver error**.
-**Ver JSON actual** genera una vista previa con los datos vigentes del folio
-para compararla con el JSON guardado en el intento.
+El JSON de los folios enviados se puede volver a consultar. Para los folios
+sin envío confirmado, el detalle conserva el estado y el error al cerrar,
+y vuelve a mostrar el JSON solo tras otro intento que lo genere.
 
 El portal registra la solicitud y el resultado por folio. Cuando Finnegans
 confirma un envío, el portal impide enviarlo otra vez. Si la respuesta es
