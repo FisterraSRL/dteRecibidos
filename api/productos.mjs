@@ -50,7 +50,11 @@ export async function GET(request) {
     const search = query.get('q').trim();
     const hint = (query.get('sugerir') ?? '').slice(0, 600);
     if (search.length > 150) throw new RequestError(400, 'La búsqueda es demasiado larga.');
-    return json({ configured: true, ...await searchProducts(rut, connection.clientId, search, hint) });
+    const line = query.has('linea') ? verifiedDocument(query.get('linea'), 'product-line', config) : null;
+    if (line && ['receptor', 'rutEmisor', 'tipo', 'folio'].some(key => line[key] !== doc[key])) {
+      throw new RequestError(400, 'Vuelve a abrir el detalle del folio para buscar productos.');
+    }
+    return json({ configured: true, ...await searchProducts(rut, connection.clientId, search, hint, line) });
   } catch (error) {
     return fail(error);
   }

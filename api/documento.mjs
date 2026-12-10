@@ -1,6 +1,7 @@
 import { documentLines, recoverDetail, recoverPdf, RequestError, validDocument } from '../lib/gdexpress.mjs';
 import { fail, json, isSameSite, readConfig, reply, seal, unseal } from '../lib/web.mjs';
 import { configForRut, mergeCompanies, readRegistry } from '../lib/company-registry.mjs';
+import { backfillItemFingerprints, itemFingerprint } from '../lib/products.mjs';
 
 export async function GET(request) {
   try {
@@ -16,9 +17,18 @@ export async function GET(request) {
     const connection = configForRut(config, registry, doc.receptor);
     if (query.get('formato') === 'detalle') {
       const detail = await recoverDetail(connection, doc);
-      const items = documentLines(detail.items).map(item => ({
+      const lines = documentLines(detail.items).map(item => ({ ...item, itemFingerprint: itemFingerprint(item) }));
+      const finnegans = registry.entries.find(entry => entry.rut === doc.receptor)?.finnegans;
+      if (finnegans) {
+        try {
+          await backfillItemFingerprints(doc, finnegans.clientId, lines);
+        } catch (error) {
+          if (!(error instanceof RequestError)) throw error;
+        }
+      }
+      const items = lines.map(({ itemFingerprint, ...item }) => ({
         ...item,
-        productToken: seal({ ...doc, lineKey: item.lineKey }, 'product-line', config),
+        productToken: seal({ ...doc, lineKey: item.lineKey, itemFingerprint }, 'product-line', config),
       }));
       return json({ ...detail, items });
     }

@@ -81,6 +81,10 @@ Si la empresa tiene credenciales guardadas, cada ítem del detalle permite
 buscar por código, nombre o descripción desde Documentos, incluso dentro de
 Finnegans.
 La selección se guarda por RUT receptor, emisor, tipo de DTE, folio y línea.
+Al abrir el selector en otro folio con el mismo nombre de ítem, el portal
+prioriza un producto activo elegido antes en el catálogo de la empresa. Entre
+las coincidencias, da preferencia al mismo proveedor. Las relaciones antiguas
+se incorporan a las sugerencias al volver a abrir su detalle.
 El código de Finnegans se guarda para usarlo como `ProductoCodigo`.
 
 ### Envío de facturas de compra

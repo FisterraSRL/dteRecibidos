@@ -746,12 +746,12 @@
         searchController?.abort();
       }
 
-      function addOption(product, suggested = false) {
+      function addOption(product, suggested = '') {
         const row = detailNode('li', '');
         const choice = detailNode('button', product ? `${product.code} · ${product.name}` : 'Quitar asociación');
         choice.type = 'button';
         if (product && (product.description || suggested)) {
-          choice.append(detailNode('small', [suggested ? 'Sugerido por el detalle' : '', product.description].filter(Boolean).join(' · ')));
+          choice.append(detailNode('small', [suggested, product.description].filter(Boolean).join(' · ')));
         }
         choice.addEventListener('click', () => saveProduct(product?.code ?? null));
         row.append(choice);
@@ -766,12 +766,19 @@
         showStatus(state, 'Buscando productos…');
         try {
           const q = filter.value.trim();
-          const result = await productApi({ documento: token, q, sugerir: [line.nombre, line.descripcion].filter(Boolean).join(' ').slice(0, 600) }, null, signal);
+          const result = await productApi({
+            documento: token, linea: line.productToken, q,
+            sugerir: [line.nombre, line.descripcion].filter(Boolean).join(' ').slice(0, 600),
+          }, null, signal);
           if (signal.aborted) return;
           const products = result.products ?? [];
           options.replaceChildren();
           const visible = q ? products : products.slice(0, 8);
-          for (const [index, product] of visible.entries()) addOption(product, !q && index < 3 && product.score > 0);
+          for (const [index, product] of visible.entries()) {
+            const label = product.previouslySelected ? 'Seleccionado en otro folio'
+              : !q && index < 3 && product.score > 0 ? 'Sugerido por el detalle' : '';
+            addOption(product, label);
+          }
           if (saved) addOption(null);
           options.hidden = !options.children.length;
           showStatus(state, products.length ? (result.more ? 'Acota la búsqueda para ver más coincidencias.' : '')
