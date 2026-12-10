@@ -220,7 +220,7 @@
     <div class="invoice-review">
       <p id="invoice-reference" class="invoice-state"></p>
       <p id="invoice-status" role="status"></p>
-      <details id="invoice-payload" open hidden><summary>JSON del intento registrado</summary><pre></pre></details>
+      <details id="invoice-payload" open hidden><summary id="invoice-payload-title">JSON del intento registrado</summary><pre></pre></details>
       <details id="invoice-response" open hidden><summary>Detalle del resultado</summary><pre></pre></details>
       <div class="invoice-toolbar">
         <button id="assign-invoice" class="search" type="button" hidden>Ver ítems</button>
@@ -253,6 +253,7 @@
     const assignInvoice = document.getElementById('assign-invoice');
     const invoiceStatus = document.getElementById('invoice-status');
     const invoicePayload = document.getElementById('invoice-payload');
+    const invoicePayloadTitle = document.getElementById('invoice-payload-title');
     const invoiceResponse = document.getElementById('invoice-response');
     const verifyInvoice = document.getElementById('verify-invoice');
     const closeInvoice = document.getElementById('close-invoice');
@@ -428,22 +429,21 @@
       entry.indicator.dataset.state = entry.state;
       entry.indicator.textContent = invoiceStates[entry.state];
       entry.history.hidden = ['pending', 'sending'].includes(entry.state);
-      entry.history.textContent = entry.state === 'error' ? 'Ver error' : entry.state === 'sent' ? 'Ver JSON' : 'Ver estado';
+      entry.history.textContent = entry.state === 'error' ? 'Ver error' : entry.state === 'sent' ? 'Ver envío' : 'Ver estado';
       entry.history.setAttribute('aria-label', `${entry.history.textContent} del folio ${entry.item.folio}`);
       if (refresh) updateInvoiceToolbar();
     }
 
-    function attachInvoice(row, item, rut) {
+    function attachInvoice(row, item, rut, token) {
       const control = detailNode('div', '', 'invoice-tools');
       const checkbox = detailNode('input', '');
       checkbox.type = 'checkbox';
       checkbox.setAttribute('aria-label', `Seleccionar folio ${item.folio} para enviar`);
       checkbox.addEventListener('change', updateInvoiceToolbar);
       const indicator = detailNode('span', '', 'invoice-state');
-      const history = detailNode('button', 'Ver JSON', 'pdf');
+      const history = detailNode('button', 'Ver estado', 'pdf');
       history.type = 'button';
       const id = `DTE-${rut}-${item.rutEmisor.toUpperCase()}-${item.tipo}-${item.folio}`;
-      const token = new URL(item.detalle, location.href).searchParams.get('id');
       const entry = { id, item, token, control, checkbox, indicator, history, state: 'pending' };
       history.addEventListener('click', () => openInvoice(entry));
       invoices.set(id, entry);
@@ -487,17 +487,30 @@
       showStatus(invoiceStatus, [invoiceStates[record.state], record.response?.error || record.response?.message].filter(Boolean).join(' · '), ['error', 'unknown'].includes(record.state));
     }
 
-    async function openInvoice(entry) {
+    async function openInvoice(entry, previewUrl) {
       invoiceReview = entry;
-      invoiceTitle.textContent = `Factura de compra · Folio ${entry.item.folio}`;
+      invoiceTitle.textContent = `${previewUrl ? 'JSON' : 'Factura de compra'} · Folio ${entry.item.folio}`;
       invoiceReference.textContent = `${entry.item.proveedor || 'Proveedor'} · RUT ${entry.item.rutEmisor}`;
       assignInvoice.hidden = verifyInvoice.hidden = true;
       verifyInvoice.disabled = false;
+      invoicePayloadTitle.textContent = 'JSON del intento registrado';
       showInvoiceJson(invoicePayload, null);
       showInvoiceJson(invoiceResponse, null);
-      showStatus(invoiceStatus, 'Consultando el estado…');
+      showStatus(invoiceStatus, previewUrl ? 'Preparando el JSON…' : 'Consultando el estado…');
       if (!invoiceDialog.open) invoiceDialog.showModal();
       try {
+        if (previewUrl) {
+          const { source, payload, reason } = await (await request(previewUrl)).json();
+          if (invoiceReview !== entry || !invoiceDialog.open) return;
+          invoicePayloadTitle.textContent = {
+            sent: 'JSON enviado a Finnegans',
+            purchase: 'JSON para Finnegans',
+            dte: 'JSON del DTE recibido',
+          }[source];
+          showInvoiceJson(invoicePayload, payload);
+          showStatus(invoiceStatus, reason ?? '');
+          return;
+        }
         const record = entry.result ?? await invoiceApi({ action: 'read', document: entry.token });
         if (invoiceReview === entry && invoiceDialog.open) showInvoiceResult(record);
       } catch (error) {
@@ -887,7 +900,8 @@
         const taxCell = cell(row, money(item.iva, currency), 'amount');
 
         const actionCell = row.insertCell();
-        const invoice = invoicesEnabled ? attachInvoice(row, item, rut) : null;
+        const token = new URL(item.detalle, location.href).searchParams.get('id');
+        const invoice = invoicesEnabled ? attachInvoice(row, item, rut, token) : null;
         const detailRow = detailNode('tr', '', 'detail-row');
         detailRow.hidden = true;
         detailRow.id = `detail-${index}`;
@@ -947,7 +961,16 @@
           showDetails(detailRow.hidden);
         });
         const actions = detailNode('div', '', 'row-actions');
-        actions.append(toggle, button);
+        const jsonLink = detailNode('a', 'Ver JSON', 'pdf');
+        jsonLink.href = '/api/envios?' + new URLSearchParams({ documento: token });
+        jsonLink.setAttribute('aria-label', `Ver JSON del folio ${item.folio}`);
+        jsonLink.setAttribute('aria-haspopup', 'dialog');
+        jsonLink.addEventListener('click', event => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          openInvoice({ item, token }, jsonLink.href);
+        });
+        actions.append(toggle, button, jsonLink);
         actionCell.append(actions);
         fragment.append(row, detailRow);
       }

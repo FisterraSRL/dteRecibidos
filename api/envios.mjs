@@ -22,6 +22,44 @@ function view(row, id, account = row?.account, includeAttempt = false) {
   };
 }
 
+export async function GET(request) {
+  try {
+    if (!isSameSite(request)) throw new RequestError(403, 'Abre el buscador desde su dirección habitual.');
+    const config = readConfig();
+    const doc = readDocument(new URL(request.url).searchParams.get('documento'), config);
+    const registry = await readRegistry();
+    const company = registry.entries.find(row => row.rut === doc.receptor);
+    if (!company && !config.companies.has(doc.receptor)) {
+      throw new RequestError(404, 'El folio ya no está disponible. Vuelve a buscar el período.');
+    }
+    let reason = 'La empresa no tiene una conexión de Finnegans configurada.';
+    const connection = company?.finnegans;
+    if (connection) {
+      try {
+        const record = await invoiceSubmission(invoiceIdentity(doc));
+        if (record?.state === 'sent' && record.account === catalogScope(connection.clientId) && record.payload) {
+          return json({ source: 'sent', payload: record.payload });
+        }
+      } catch (error) {
+        if (!(error instanceof RequestError)) throw error;
+      }
+    }
+    const detail = await recoverDetail(configForRut(config, registry, doc.receptor), doc);
+    if (connection) {
+      try {
+        const associations = await listItemProducts(doc, connection.clientId);
+        return json({ source: 'purchase', payload: buildPurchaseInvoice(doc, detail, company, associations) });
+      } catch (error) {
+        if (!(error instanceof RequestError)) throw error;
+        reason = error.message;
+      }
+    }
+    return json({ source: 'dte', reason, payload: { ...doc, ...detail } });
+  } catch (error) {
+    return fail(error);
+  }
+}
+
 export async function POST(request) {
   try {
     if (!isSameSite(request)) throw new RequestError(403, 'Abre el buscador desde su dirección habitual.');

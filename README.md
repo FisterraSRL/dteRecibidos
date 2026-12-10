@@ -94,10 +94,11 @@ La sucursal se toma de la configuración del RUT receptor y el proveedor
 del RUT emisor. La fecha de emisión del DTE se usa como fecha contable y
 fecha de comprobante, y el folio se usa como número de comprobante.
 El JSON usa `30D`, `OPER`, `FCCLP-GIRO`, `VENTAS` y `PES`.
-Cada fila muestra el resultado y ofrece **Ver JSON** o **Ver error**.
-El JSON de los folios enviados se puede volver a consultar. Para los folios
-sin envío confirmado, el detalle conserva el estado y el error al cerrar,
-y vuelve a mostrar el JSON solo tras otro intento que lo genere.
+Cada folio ofrece **Ver JSON**. El enlace muestra el JSON del envío confirmado,
+genera el de factura de compra con los datos vigentes cuando está listo para
+Finnegans, o muestra el JSON del DTE recibido junto con el motivo por el que
+no se pudo armar la factura de compra. Esta consulta no ejecuta un envío.
+Los estados y errores siguen disponibles en la columna de envío.
 
 El portal registra la solicitud y el resultado por folio. Cuando Finnegans
 confirma un envío, el portal impide enviarlo otra vez. Si la respuesta es
