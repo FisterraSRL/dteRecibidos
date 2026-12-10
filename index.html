@@ -229,15 +229,13 @@
       </form>
       <form id="invoice-form">
         <div class="invoice-fields">
-          <label>Código de proveedor<input name="proveedor" required maxlength="200"></label>
-          <label>Condición de pago<input name="condicionPago" required maxlength="200"></label>
-          <label>Tipo de transacción<input name="subtipo" required maxlength="200"></label>
-          <label>Circuito<input name="workflow" required maxlength="200"></label>
-          <label>Código de moneda<input name="moneda" required maxlength="200"></label>
-          <label>Tipo impositivo<input name="comprobante" required maxlength="200"></label>
+          <label>Código de moneda local<input name="moneda" value="PES" required maxlength="200"></label>
+          <label>Tipo impositivo (si aplica)<input name="comprobante" maxlength="200"></label>
           <label>Número de comprobante<input name="numero" required maxlength="200"></label>
           <label>Fecha contable<input name="fecha" type="date" required></label>
           <label id="invoice-tax">Concepto de IVA<input name="iva" maxlength="200"></label>
+          <label>Concepto exento<input name="conceptoExento" value="ivacomexe" required maxlength="200"></label>
+          <label>Centro de costo de todos los ítems (si aplica)<input name="centroCosto" maxlength="200"></label>
           <label>CAE (si aplica)<input name="cae" inputmode="numeric" maxlength="16"></label>
           <label>Vencimiento del CAE<input name="caeVence" type="date"></label>
         </div>
@@ -550,6 +548,8 @@
           invoiceForm.elements.fecha.value = entry.detail?.emision ?? '';
           invoiceTax.hidden = !entry.detail?.iva;
           invoiceForm.elements.iva.required = !invoiceTax.hidden;
+          const tasa = entry.detail?.tasaIva ?? (entry.detail?.iva && entry.detail?.neto ? 100 * entry.detail.iva / entry.detail.neto : 0);
+          if (!invoiceTax.hidden && Math.abs(tasa - 19) < .1) invoiceForm.elements.iva.value = 'COMPRA_IVA_19';
           if (!entry.ready) {
             assignInvoice.hidden = false;
             showStatus(invoiceStatus, 'Asocia un producto activo a cada ítem para completar el envío.');
