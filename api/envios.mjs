@@ -14,12 +14,35 @@ function readDocument(token, config) {
   return doc;
 }
 
+const invoiceErrorLabels = [
+  [/ya existe|duplicad|already exists/, 'Folio ya existe'],
+  [/no encontro la factura/, 'Factura no encontrada'],
+  [/asocia un producto/, 'Producto sin asociar'],
+  [/productocodigo|productoid|bsproducto/, 'Producto inválido'],
+  [/workflow/, 'Workflow inválido'],
+  [/condicion\s*de\s*pago|condicionpago/, 'Condición de pago'],
+  [/subtipo|tipo de documento/, 'Tipo de documento'],
+  [/proveedor|organizacionid/, 'Proveedor inválido'],
+  [/empresa o sucursal|empresacodigo|empresaid/, 'Sucursal inválida'],
+  [/concepto/, 'Concepto inválido'],
+  [/importes?|montos?|no coinciden/, 'Revisar importes'],
+  [/credencial|permiso|token/, 'Revisar credenciales'],
+  [/comunicacion|no se pudo conectar/, 'Sin conexión'],
+];
+
+function invoiceErrorLabel(response) {
+  const message = [response?.error, response?.message].filter(Boolean).join(' ')
+    .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  return invoiceErrorLabels.find(([pattern]) => pattern.test(message))?.[1];
+}
+
 function view(row, id, account = row?.account, includeAttempt = false) {
   if (!row) return { state: 'pending', id };
   const { state, payload, response, updatedAt } = row;
   const stale = state === 'sending' && Date.now() - new Date(updatedAt).valueOf() > verificationDelay;
+  const errorLabel = row.account === account && ['error', 'unknown'].includes(state) ? invoiceErrorLabel(response) : undefined;
   return {
-    id, state: stale ? 'unknown' : state, updatedAt,
+    id, state: stale ? 'unknown' : state, updatedAt, errorLabel,
     ...(row.account === account && { response, ...((state === 'sent' || includeAttempt) && { payload }) }),
   };
 }
@@ -77,10 +100,16 @@ export async function POST(request) {
       const documents = input.documents.map(token => readDocument(token, config));
       if (!documents.length) return json({ statuses: [] });
       const registry = await readRegistry();
-      const configured = new Set(registry.entries.filter(company => company.finnegans).map(company => company.rut));
-      const ids = documents.filter(doc => configured.has(doc.receptor)).map(invoiceIdentity);
-      if (!ids.length) return json({ statuses: [] });
-      return json({ statuses: (await invoiceStatuses(ids)).map(row => view(row, row.id)) });
+      const configured = new Map(registry.entries.filter(company => company.finnegans)
+        .map(company => [company.rut, catalogScope(company.finnegans.clientId)]));
+      const accounts = new Map(documents.filter(doc => configured.has(doc.receptor))
+        .map(doc => [invoiceIdentity(doc), configured.get(doc.receptor)]));
+      if (!accounts.size) return json({ statuses: [] });
+      const rows = await invoiceStatuses([...accounts.keys()]);
+      return json({ statuses: rows.map(row => {
+        const { id, state, updatedAt, errorLabel } = view(row, row.id, accounts.get(row.id));
+        return { id, state, updatedAt, errorLabel };
+      }) });
     }
     if (!['read', 'submit', 'verify', 'reactivate'].includes(input.action)) throw new RequestError(400, 'Acción de envío inválida.');
     const doc = readDocument(input.document, config);
