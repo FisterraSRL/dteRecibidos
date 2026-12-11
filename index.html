@@ -18,9 +18,9 @@
       --tint: #eaf4fb;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; }
+    body { margin: 0; display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
     .shell { padding-inline: clamp(.65rem, 1.2vw, 1.5rem); }
-    .masthead { background: #fff; border-bottom: 2px solid #be5149; }
+    .masthead { flex: none; background: #fff; border-bottom: 2px solid #be5149; }
     .masthead .shell { min-height: 3.05rem; display: flex; align-items: center; justify-content: space-between; }
     .company { display: flex; align-items: center; gap: .55rem; font-weight: 650; }
     .company::before { content: ""; width: .75rem; height: 1rem; border: 1.5px solid var(--primary); border-radius: .15rem; background: repeating-linear-gradient(to bottom, var(--primary) 0 1px, transparent 1px 3px) center / .36rem .43rem no-repeat; }
@@ -28,7 +28,8 @@
     .tabs a { color: var(--muted); font-size: .875rem; padding: .52rem .45rem; border-bottom: 2px solid transparent; text-decoration: none; }
     .tabs a:hover { color: var(--primary); background: var(--tint); }
     .tabs a[aria-current="page"] { color: var(--primary); font-weight: 700; border-bottom-color: var(--primary); }
-    main { padding-bottom: 2rem; }
+    main { display: flex; flex: 1; flex-direction: column; min-height: 0; padding-bottom: .5rem; }
+    main > :not(.results), .summary, #message { flex: none; }
     h1, h2, p { margin: 0; }
     h1 { font-size: 1.25rem; line-height: 1.3; font-weight: 650; padding-block: 1rem .85rem; }
     h2 { font-size: .875rem; font-weight: 650; }
@@ -75,14 +76,16 @@
     .product-options button { display: block; width: 100%; padding: .3rem .45rem; color: var(--primary); border: 0; border-radius: 0; background: transparent; text-align: left; overflow-wrap: anywhere; }
     .product-options button:hover, .product-options button:focus-visible { background: var(--tint); }
     .product-options small { display: block; color: var(--muted); font-weight: 400; }
+    .results { display: flex; flex: 1; flex-direction: column; min-height: 0; }
     .summary { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; padding: .55rem .4rem; }
     #count { color: var(--muted); font-size: .8125rem; }
-    .table-scroll { overflow-x: auto; container-type: inline-size; }
+    .table-scroll { min-height: 3rem; overflow: auto; overscroll-behavior: contain; scroll-padding-top: 2rem; container-type: inline-size; }
     table { width: 100%; border-collapse: collapse; text-align: left; }
     #grid > table { min-width: 46rem; border-inline: 1px solid var(--line); }
     th { background: #eef0f2; color: #263646; font-size: .8125rem; font-weight: 600; }
     td, th { padding: .38rem .6rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
-    #grid > table > thead th { border-bottom: 2px solid #55a8cc; }
+    #grid > table > thead { position: sticky; top: 0; z-index: 1; }
+    #grid > table > thead th { box-shadow: inset 0 -2px #55a8cc; }
     #grid > table > thead th + th { border-left: 1px solid #d0d6dd; }
     #documents { font-size: .875rem; }
     #documents > tr:nth-child(4n + 3) { background: #f5f6f8; }
@@ -242,6 +245,8 @@
     const message = document.getElementById('message');
     const count = document.getElementById('count');
     const body = document.getElementById('documents');
+    const grid = document.getElementById('grid');
+    const gridHeader = grid.querySelector('thead');
     const documentToolbar = document.getElementById('document-toolbar');
     const syncProducts = document.getElementById('sync-products');
     const productStatus = document.getElementById('product-status');
@@ -697,8 +702,13 @@
       const margin = 8;
       const gap = 5;
       const rect = trigger.getBoundingClientRect();
-      if (!rect.width || rect.bottom < top || rect.top > top + height ||
-          rect.right < left || rect.left > left + width) {
+      const gridRect = grid.getBoundingClientRect();
+      const visibleTop = Math.max(top, gridHeader.getBoundingClientRect().bottom);
+      const visibleBottom = Math.min(top + height, gridRect.bottom);
+      const visibleLeft = Math.max(left, gridRect.left);
+      const visibleRight = Math.min(left + width, gridRect.right);
+      if (!rect.width || rect.bottom <= visibleTop || rect.top >= visibleBottom ||
+          rect.right <= visibleLeft || rect.left >= visibleRight) {
         if (popup.matches(':popover-open')) popup.hidePopover();
         return;
       }
@@ -1027,6 +1037,7 @@
 
     function clearResults(text) {
       openProductPicker?.popup.hidePopover();
+      grid.scrollTop = 0;
       body.replaceChildren();
       invoices.clear();
       invoiceStatusesReady = false;
