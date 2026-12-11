@@ -78,6 +78,7 @@
     .product-options small { display: block; color: var(--muted); font-weight: 400; }
     .results { display: flex; flex: 1; flex-direction: column; min-height: 0; }
     .summary { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; padding: .55rem .4rem; }
+    .summary .field { margin-left: auto; }
     #count { color: var(--muted); font-size: .8125rem; }
     .table-scroll { min-height: 3rem; overflow: auto; overscroll-behavior: contain; scroll-padding-top: 2rem; container-type: inline-size; }
     table { width: 100%; border-collapse: collapse; text-align: left; }
@@ -188,6 +189,15 @@
       <div class="summary">
         <h2 id="resultTitle">Folios recibidos</h2>
         <span id="count" aria-live="polite"></span>
+        <div id="invoice-filter" class="field" hidden>
+          <label for="invoice-state-filter">Estado de envío</label>
+          <select id="invoice-state-filter" disabled>
+            <option value="all">Todos</option>
+            <option value="pending">Pendientes</option>
+            <option value="sent">Enviados</option>
+            <option value="issues">Con error o mensaje</option>
+          </select>
+        </div>
       </div>
       <div id="grid" class="table-scroll" role="region" aria-label="Grilla de documentos recibidos" tabindex="0">
         <table aria-labelledby="resultTitle">
@@ -256,6 +266,8 @@
     let syncing = false;
     const embedded = window.self !== window.top;
     const invoiceColumn = document.getElementById('invoice-column');
+    const invoiceFilter = document.getElementById('invoice-filter');
+    const invoiceStateFilter = document.getElementById('invoice-state-filter');
     const invoiceSelectionColumn = document.getElementById('invoice-selection-column');
     const sendSelected = document.getElementById('send-selected');
     const selectAllInvoices = document.getElementById('select-all-invoices');
@@ -429,7 +441,19 @@
     }
 
     function selectableInvoices() {
-      return [...invoices.values()].filter(entry => !entry.checkbox.disabled);
+      return [...invoices.values()].filter(entry => !entry.row.hidden && !entry.checkbox.disabled);
+    }
+
+    function filterInvoice(entry) {
+      const filter = invoiceStateFilter.value;
+      const visible = filter === 'all' || (filter === 'issues'
+        ? ['error', 'unknown'].includes(entry.state)
+        : entry.state === filter && (filter !== 'pending' || !entry.checkbox.disabled));
+      entry.row.hidden = !visible;
+      if (!visible) {
+        entry.checkbox.checked = false;
+        entry.showDetails?.(false);
+      }
     }
 
     function updateInvoiceToolbar() {
@@ -440,6 +464,10 @@
       selectAllInvoices.checked = selected > 0 && selected === available.length;
       selectAllInvoices.indeterminate = selected > 0 && selected < available.length;
       selectedCount.textContent = selected ? `${selected} ${selected === 1 ? 'folio seleccionado' : 'folios seleccionados'}` : 'Selecciona los folios que quieres enviar.';
+      if (invoiceStateFilter.value !== 'all') {
+        const visible = [...invoices.values()].filter(entry => !entry.row.hidden).length;
+        count.textContent = `${visible.toLocaleString('es-CL')} de ${invoices.size.toLocaleString('es-CL')} documentos`;
+      }
     }
 
     function updateInvoiceEntry(entry, result, refresh = true) {
@@ -453,6 +481,7 @@
       entry.history.hidden = ['pending', 'sending'].includes(entry.state);
       entry.history.textContent = entry.state === 'error' ? 'Ver error' : entry.state === 'sent' ? 'Ver envío' : 'Ver estado';
       entry.history.setAttribute('aria-label', `${entry.history.textContent} del folio ${entry.item.folio}`);
+      filterInvoice(entry);
       if (refresh) updateInvoiceToolbar();
     }
 
@@ -466,7 +495,7 @@
       const history = detailNode('button', 'Ver estado', 'pdf');
       history.type = 'button';
       const id = `DTE-${rut}-${item.rutEmisor.toUpperCase()}-${item.tipo}-${item.folio}`;
-      const entry = { id, item, token, control, checkbox, indicator, history, state: 'pending' };
+      const entry = { id, item, token, row, control, checkbox, indicator, history, state: 'pending' };
       history.addEventListener('click', () => openInvoice(entry));
       invoices.set(id, entry);
       const selectionCell = row.insertCell(0);
@@ -497,6 +526,7 @@
         }
       }
       invoiceStatusesReady = true;
+      invoiceStateFilter.disabled = false;
       updateInvoiceToolbar();
     }
 
@@ -615,6 +645,15 @@
     sendSelected.addEventListener('click', sendInvoices);
     selectAllInvoices.addEventListener('change', () => {
       for (const entry of selectableInvoices()) entry.checkbox.checked = selectAllInvoices.checked;
+      updateInvoiceToolbar();
+    });
+    invoiceStateFilter.addEventListener('change', () => {
+      openProductPicker?.popup.hidePopover();
+      for (const entry of invoices.values()) filterInvoice(entry);
+      if (invoiceStateFilter.value === 'all') {
+        count.textContent = `${invoices.size.toLocaleString('es-CL')} ${invoices.size === 1 ? 'documento' : 'documentos'}`;
+      }
+      grid.scrollTop = 0;
       updateInvoiceToolbar();
     });
 
@@ -933,7 +972,7 @@
       const fragment = document.createDocumentFragment();
       const rut = recipient.value;
       const invoicesEnabled = await productAccess;
-      invoiceSelectionColumn.hidden = invoiceColumn.hidden = !invoicesEnabled;
+      invoiceSelectionColumn.hidden = invoiceColumn.hidden = invoiceFilter.hidden = !invoicesEnabled;
       for (const [index, item] of documents.entries()) {
         const row = document.createElement('tr');
         cell(row, item.recepcion.split('-').reverse().join('/'), 'number');
@@ -1041,7 +1080,9 @@
       body.replaceChildren();
       invoices.clear();
       invoiceStatusesReady = false;
-      invoiceSelectionColumn.hidden = invoiceColumn.hidden = true;
+      invoiceStateFilter.value = 'all';
+      invoiceStateFilter.disabled = true;
+      invoiceSelectionColumn.hidden = invoiceColumn.hidden = invoiceFilter.hidden = true;
       updateInvoiceToolbar();
       count.textContent = '';
       showStatus(sendStatus, '');
